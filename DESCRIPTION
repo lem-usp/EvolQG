@@ -1,7 +1,7 @@
 Package: evolqg
 Type: Package
 Title: Evolutionary Quantitative Genetics
-Version: 1.1-0
+Version: 1.1-1
 Date: 2026-12-06
 Authors@R: 
   c(person(given = "Diogo",

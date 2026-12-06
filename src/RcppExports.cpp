@@ -38,6 +38,44 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// krz_sample_cpp
+Rcpp::List krz_sample_cpp(const Rcpp::List& samples, int k, bool full);
+RcppExport SEXP _evolqg_krz_sample_cpp(SEXP samplesSEXP, SEXP kSEXP, SEXP fullSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type samples(samplesSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< bool >::type full(fullSEXP);
+    rcpp_result_gen = Rcpp::wrap(krz_sample_cpp(samples, k, full));
+    return rcpp_result_gen;
+END_RCPP
+}
+// krz_H_val_cpp
+Rcpp::NumericMatrix krz_H_val_cpp(const Rcpp::NumericVector& H, const Rcpp::NumericMatrix& V);
+RcppExport SEXP _evolqg_krz_H_val_cpp(SEXP HSEXP, SEXP VSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type H(HSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type V(VSEXP);
+    rcpp_result_gen = Rcpp::wrap(krz_H_val_cpp(H, V));
+    return rcpp_result_gen;
+END_RCPP
+}
+// riwish_cpp
+Rcpp::NumericVector riwish_cpp(int n, double df, const Rcpp::NumericMatrix& root);
+RcppExport SEXP _evolqg_riwish_cpp(SEXP nSEXP, SEXP dfSEXP, SEXP rootSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< double >::type df(dfSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type root(rootSEXP);
+    rcpp_result_gen = Rcpp::wrap(riwish_cpp(n, df, root));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mantel_perm_cor
 NumericVector mantel_perm_cor(const NumericMatrix& x, const NumericVector& y, const IntegerVector& rows, const IntegerVector& cols, const IntegerMatrix& perms);
 RcppExport SEXP _evolqg_mantel_perm_cor(SEXP xSEXP, SEXP ySEXP, SEXP rowsSEXP, SEXP colsSEXP, SEXP permsSEXP) {
@@ -93,6 +131,9 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_evolqg_RS", (DL_FUNC) &_evolqg_RS, 3},
     {"_evolqg_delta_z_corr", (DL_FUNC) &_evolqg_delta_z_corr, 4},
+    {"_evolqg_krz_sample_cpp", (DL_FUNC) &_evolqg_krz_sample_cpp, 3},
+    {"_evolqg_krz_H_val_cpp", (DL_FUNC) &_evolqg_krz_H_val_cpp, 2},
+    {"_evolqg_riwish_cpp", (DL_FUNC) &_evolqg_riwish_cpp, 3},
     {"_evolqg_mantel_perm_cor", (DL_FUNC) &_evolqg_mantel_perm_cor, 5},
     {"_evolqg_rand_corr_partial", (DL_FUNC) &_evolqg_rand_corr_partial, 2},
     {"_evolqg_rand_lkj", (DL_FUNC) &_evolqg_rand_lkj, 2},

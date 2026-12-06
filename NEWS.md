@@ -1,3 +1,24 @@
+# evolqg 1.1-1
+
+* `KrzSubspace()` on a list of posterior samples now does the work of every
+  draw in compiled code. With 10 traits and 4,000 draws this is about 6 times
+  faster. From about 40 traits on the eigen decompositions dominate and the
+  serial time is close to what it was.
+* `KrzSubspaceBootstrap()` is faster: about 15 times with 4 traits, 4 times
+  with 20 and 2.5 times with 40 to 100. Most of its time was spent drawing
+  the P-matrices, which is now done in compiled code, with the scale matrix
+  factorized once per group and not once per draw. Seeded results are the
+  same up to rounding error.
+* `BayesianCalculateMatrix()` draws its posterior sample with the same code
+  and is about 3 times faster. Seeded samples are the same up to rounding
+  error.
+* `KrzSubspace()` has a `parallel` argument for a list of posterior samples.
+  It splits the draws into one block per worker of the registered foreach
+  back-end, which is where the gain is with many traits (4 to 5 times faster
+  on 8 cores with 100 traits).
+* Results agree with 1.1-0 to rounding error. The eigenvectors in `k_eVec_H`
+  can differ in sign, which was already arbitrary.
+
 # evolqg 1.1-0
 
 Every function that takes a covariance or correlation matrix now also takes a

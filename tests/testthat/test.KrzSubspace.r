@@ -122,10 +122,10 @@ test_that("KrzSubspaceBootstrap null is a permutation of the residuals with obse
   lm_models <- lapply(split(iris, iris$Species), function(d) lm(as.matrix(d[1:4]) ~ Sepal.Length, data = transform(d, Sepal.Length = seq_len(nrow(d)))))
   seen <- list()
   testthat::local_mocked_bindings(
-    BayesianCalculateMatrix = function(linear.m, samples = NULL, ...) {
-      seen[[length(seen) + 1]] <<- linear.m
-      p <- ncol(linear.m$residuals)
-      list(Ps = array(rep(diag(p), each = samples), c(samples, p, p)) + 0)
+    .posterior_P_sample = function(x, df, samples) {
+      seen[[length(seen) + 1]] <<- list(residuals = x, df.residual = df)
+      p <- ncol(x)
+      array(diag(p), c(p, p, samples)) + 0
     })
   local_seed(4)
   KrzSubspaceBootstrap(lm_models, rep = 1, MCMCsamples = 2, k = 2)

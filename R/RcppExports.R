@@ -9,6 +9,18 @@ delta_z_corr <- function(x, y, num_vectors, random_vectors) {
     .Call(`_evolqg_delta_z_corr`, x, y, num_vectors, random_vectors)
 }
 
+.krz_sample_cpp <- function(samples, k, full) {
+    .Call(`_evolqg_krz_sample_cpp`, samples, k, full)
+}
+
+.krz_H_val_cpp <- function(H, V) {
+    .Call(`_evolqg_krz_H_val_cpp`, H, V)
+}
+
+.riwish_cpp <- function(n, df, root) {
+    .Call(`_evolqg_riwish_cpp`, n, df, root)
+}
+
 .mantel_perm_cor_cpp <- function(x, y, rows, cols, perms) {
     .Call(`_evolqg_mantel_perm_cor`, x, y, rows, cols, perms)
 }

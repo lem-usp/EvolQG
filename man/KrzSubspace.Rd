@@ -4,7 +4,7 @@
 \alias{KrzSubspace}
 \title{Krzanowski common subspaces analysis}
 \usage{
-KrzSubspace(cov.matrices, k = NULL)
+KrzSubspace(cov.matrices, k = NULL, parallel = FALSE)
 }
 \arguments{
 \item{cov.matrices}{list of covariance matrices, or a list of posterior samples of
@@ -12,6 +12,10 @@ covariance matrices, one sample per population (see Details).}
 
 \item{k}{number of dimensions to be retained in calculating the subspace.
 Must be between 1 and the number of traits. Default is \code{max(1, round(p/2 - 1))}, where p is the number of traits.}
+
+\item{parallel}{Only used for a list of posterior samples. If TRUE the draws are split into one block
+per worker of the registered foreach back-end (like doParallel or doMC) and the blocks are run in
+parallel. Worth using with many traits, where the eigen decompositions dominate the time.}
 }
 \value{
 H shared space matrix

@@ -25,7 +25,8 @@ test_that("KrzSubspace on samples equals a loop over the draws", {
   for (i in c(1, 5, n)) {
     one <- KrzSubspace(draw_list(pops, i), k = 2)
     expect_equal(unname(res$k_eVals_H[i, ]), one$k_eVals_H)
-    expect_equal(unname(res$k_eVec_H[, , i]), one$k_eVec_H)
+    # eigenvectors are defined up to sign
+    expect_equal(abs(colSums(unname(res$k_eVec_H[, , i]) * one$k_eVec_H)), c(1, 1))
     expect_equal(unname(res$H[, , i]), one$H)
     expect_equal(unname(res$k_angles[i, , ]), unname(as.matrix(one$k_angles[, -1])))
   }
@@ -37,7 +38,7 @@ test_that("KrzSubspace H_val matches the bootstrap quantity and feeds KrzSubspac
   res <- KrzSubspace(pops, k = 2)
   expect_equal(dim(res$H_val), c(n, 4))
   Hs <- lapply(1:n, function(i) KrzSubspace(draw_list(pops, i), 2)$H)
-  expect_equal(res$H_val, evolqg:::.krz_H_val(lapply(pops, function(s) aperm(s, c(3, 1, 2))), 2))
+  expect_equal(res$H_val, evolqg:::.krz_H_val(pops, 2))
   df <- KrzSubspaceDataFrame(list(observed = res$H_val, random = res$H_val), n = 2)
   expect_equal(nrow(df), 4)
   # H_val sums to the trace of the average H over directions
@@ -185,4 +186,31 @@ test_that("RSProjection accepts populations without names", {
   set.seed(3); from.list <- suppressWarnings(RSProjection(pops, p = 0.8, num.vectors = 50))
   set.seed(3); from.array <- suppressWarnings(RSProjection(arr, p = 0.8, num.vectors = 50))
   expect_equal(from.list$projection, from.array$projection)
+})
+
+test_that("KrzSubspace on samples: parallel blocks equal the serial run", {
+  skip_if_not_installed("doParallel")
+  skip_on_cran()
+  skip_on_os("windows")
+  set.seed(11)
+  pops <- lapply(1:3, function(i) array(replicate(23, RandomMatrix(6)), c(6, 6, 23)))
+  serial <- KrzSubspace(pops, k = 2)
+  doParallel::registerDoParallel(cores = 2)
+  on.exit(foreach::registerDoSEQ())
+  par <- KrzSubspace(pops, k = 2, parallel = TRUE)
+  expect_equal(par, serial)
+})
+
+test_that("KrzSubspace on samples handles one retained dimension and all of them", {
+  set.seed(12)
+  pops <- lapply(1:2, function(i) array(replicate(5, RandomMatrix(4)), c(4, 4, 5)))
+  for (k in c(1, 4)) {
+    res <- KrzSubspace(pops, k = k)
+    one <- KrzSubspace(lapply(pops, function(x) x[, , 3]), k = k)
+    expect_equal(unname(res$H[, , 3]), unname(one$H))
+    expect_equal(unname(res$k_eVals_H[3, ]), unname(one$k_eVals_H))
+    # angles near zero are only accurate to about sqrt(machine precision)
+    expect_equal(matrix(res$k_angles[3, , ], 2, k), unname(as.matrix(one$k_angles[, -1, drop = FALSE])),
+                 tolerance = 1e-4)
+  }
 })

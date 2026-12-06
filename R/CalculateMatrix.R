@@ -130,9 +130,7 @@ BayesianCalculateMatrix <- function(linear.m, samples = NULL, ..., nu = NULL, S_
   MAP <- (S_0 + S_x) / (nu + N)
   MLE <- S_x/N
   if(!is.null(samples)){
-   S_sample <- array(0, c(samples, p, p),
-                     dimnames = list(NULL, rownames(S_N), colnames(S_N)))
-   for(i in seq_len(samples)) S_sample[i, , ] <- .riwish(nu_N, S_N)
+   S_sample <- aperm(.riwish_sample(samples, nu_N, S_N), c(3, 1, 2))
    median.P <- .median_matrix(S_sample)
    class(S_sample) <- "mcmc_sample"
    return(list(MAP = MAP, 
@@ -141,6 +139,16 @@ BayesianCalculateMatrix <- function(linear.m, samples = NULL, ..., nu = NULL, S_
                Ps = S_sample))
   }
   else return(list(MAP = MAP, MLE = MLE))
+}
+
+# Posterior sample of the P-matrix of a set of residuals, as a p x p x samples
+# array. The same model and the same random draws as BayesianCalculateMatrix()
+# with its default prior, without the summaries and in the draws-last layout.
+.posterior_P_sample <- function(x, df, samples) {
+  x <- as.matrix(x)
+  S_x <- crossprod(x)
+  p <- ncol(x)
+  .riwish_sample(samples, p + df, diag(diag(S_x/df) * p, nrow = p) + S_x)
 }
 
 # Element-wise median over the first dimension of a samples x k x k array.
