@@ -41,7 +41,7 @@
 KrzSubspaceBootstrap = function(x, rep = 1, MCMCsamples = 1000, parallel = FALSE, k = 3){
   p <- ncol(residuals(x[[1]]))
   .check_krz_k(k, p)
-  Ps_list <- lapply(x, function(m) unclass(BayesianCalculateMatrix(m, samples = MCMCsamples)$Ps))
+  Ps_list <- lapply(x, function(m) .posterior_P_sample(residuals(m), m$df.residual, MCMCsamples))
   MCMC.H.val <- .krz_H_val(Ps_list, k)
 
   res_list <- lapply(x, residuals)
@@ -55,13 +55,9 @@ KrzSubspaceBootstrap = function(x, rep = 1, MCMCsamples = 1000, parallel = FALSE
   perms <- lapply(seq_len(rep), function(i) split(sample(nrow(pooled)), group))
 
   randomKrz <- function(perm) {
-    random_Ps <- lapply(seq_along(perm), function(g) {
-      # BayesianCalculateMatrix only needs the residuals and their df; use the
-      # df of the observed model so null and observed P-matrices are comparable
-      fake_lm <- structure(list(residuals = pooled[perm[[g]], , drop = FALSE],
-                                df.residual = df_list[[g]]), class = "lm")
-      unclass(BayesianCalculateMatrix(fake_lm, samples = MCMCsamples)$Ps)
-    })
+    # the df of the observed model, so null and observed P-matrices are comparable
+    random_Ps <- lapply(seq_along(perm), function(g)
+      .posterior_P_sample(pooled[perm[[g]], , drop = FALSE], df_list[[g]], MCMCsamples))
     .krz_H_val(random_Ps, k)
   }
 
@@ -71,16 +67,11 @@ KrzSubspaceBootstrap = function(x, rep = 1, MCMCsamples = 1000, parallel = FALSE
   list(observed = MCMC.H.val, random = MCMC.H.val.random)
 }
 
-# Ps_list: list (populations) of arrays samples x p x p. Returns a samples x p
+# Ps_list: list (populations) of p x p x samples arrays. Returns a samples x p
 # matrix with the variance of the shared-subspace eigenvectors (of the average H)
 # in each posterior sample.
 .krz_H_val <- function(Ps_list, k) {
-  n.samples <- dim(Ps_list[[1]])[1]
-  Hs <- lapply(seq_len(n.samples), function(s)
-    .krz_H(lapply(Ps_list, function(Ps) Ps[s, , ]), k))
-  avgH <- Reduce("+", Hs) / length(Hs)
-  avgH.vec <- eigen(avgH, symmetric = TRUE)$vectors
-  out <- t(vapply(Hs, function(H) colSums(avgH.vec * (H %*% avgH.vec)), numeric(ncol(avgH.vec))))
+  out <- .krz_H_val_draws(.krz_draws(lapply(Ps_list, unname), k, full = FALSE)$H)$H_val
   colnames(out) <- seq_len(ncol(out))
   out
 }

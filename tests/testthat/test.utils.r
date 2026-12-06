@@ -117,3 +117,20 @@ test_that(".is_cor_matrix tolerates rounding", {
   expect_true(.is_cor_matrix(diag(3) + 1e-12))
   expect_false(.is_cor_matrix(diag(c(1, 2, 1))))
 })
+
+test_that(".riwish_sample gives the draws of a loop over .riwish", {
+  S <- crossprod(matrix(rnorm(60), 12, 5)) + diag(5)
+  dimnames(S) <- list(letters[1:5], letters[1:5])
+  for (df in c(5, 9.5, 40)) {
+    set.seed(3); loop <- vapply(1:7, function(i) .riwish(df, S), S)
+    set.seed(3); fast <- .riwish_sample(7, df, S)
+    expect_equal(unname(fast), unname(loop), tolerance = 1e-10)
+    expect_equal(dimnames(fast), list(letters[1:5], letters[1:5], NULL))
+    # the two leave the random stream at the same point
+    set.seed(3); invisible(.riwish_sample(7, df, S)); after <- runif(1)
+    set.seed(3); for (i in 1:7) .riwish(df, S)
+    expect_equal(runif(1), after)
+  }
+  expect_error(.riwish_sample(2, 3, S), "degrees of freedom")
+  expect_equal(dim(.riwish_sample(3, 4, matrix(2))), c(1, 1, 3))
+})

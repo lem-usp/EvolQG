@@ -6,6 +6,9 @@
 #' covariance matrices, one sample per population (see Details).
 #' @param k number of dimensions to be retained in calculating the subspace.
 #' Must be between 1 and the number of traits. Default is \code{max(1, round(p/2 - 1))}, where p is the number of traits.
+#' @param parallel Only used for a list of posterior samples. If TRUE the draws are split into one block
+#' per worker of the registered foreach back-end (like doParallel or doMC) and the blocks are run in
+#' parallel. Worth using with many traits, where the eigen decompositions dominate the time.
 #' @return H shared space matrix
 #' @return k_eVals_H eigen values for shared space matrix, maximum value for each is the number of matrices, representing a fully shared direction
 #' @return k_eVec_H eigen vectors of shared space matrix (a p x k matrix)
@@ -70,7 +73,7 @@
 #' # 95% intervals for variation in shared subspace directions
 #' apply(MCMC.H.val, 2, quantile, c(0.025, 0.975))
 #' }
-KrzSubspace <- function(cov.matrices, k = NULL){
+KrzSubspace <- function(cov.matrices, k = NULL, parallel = FALSE){
   .check_not_fit(cov.matrices, "cov.matrices")
   if (.is_sample(cov.matrices))
     stop("`cov.matrices` is a single sample of matrices. The subspace comparison needs several ",
@@ -81,7 +84,7 @@ KrzSubspace <- function(cov.matrices, k = NULL){
       stop("`cov.matrices` mixes samples and single matrices: every element must be a sample ",
            "of matrices with the same number of draws, or every element a single matrix.",
            call. = FALSE)
-    return(.krz_subspace_sample(cov.matrices, k))
+    return(.krz_subspace_sample(cov.matrices, k, parallel))
   }
   .krz_subspace_one(cov.matrices, k)
 }
@@ -125,34 +128,88 @@ KrzSubspace <- function(cov.matrices, k = NULL){
        k_angles = angles)
 }
 
+# A sample as a bare traits x traits x draws array of doubles.
+.sample_array <- function(x, arg = "x") {
+  first <- .sample_layout(x, arg) == "draws_first"
+  x <- unclass(x)
+  if (first) x <- aperm(x, c(2, 3, 1))
+  storage.mode(x) <- "double"
+  x
+}
+
+# The shared subspace matrix H of every draw (traits x traits x draws), and with
+# full = TRUE the eigenvalues, eigenvectors and squared cosines as well. `arrays`
+# is a list of traits x traits x draws arrays, one per population. The work is
+# done in C++ (.krz_sample_cpp). With parallel = TRUE the draws are split into
+# one block per worker of the registered foreach backend.
+.krz_draws <- function(arrays, k, full = TRUE, parallel = FALSE) {
+  n <- dim(arrays[[1]])[3]
+  workers <- if (isTRUE(parallel) && requireNamespace("foreach", quietly = TRUE))
+    foreach::getDoParWorkers() else 1L
+  if (!isTRUE(parallel) || workers < 2L || n < 2L * workers)
+    return(.krz_sample_cpp(arrays, k, full))
+  blocks <- split(seq_len(n), cut(seq_len(n), workers, labels = FALSE))
+  parts <- .evq_lapply(blocks, function(index)
+    .krz_sample_cpp(lapply(arrays, function(a) a[, , index, drop = FALSE]), k, full),
+    parallel = TRUE)
+  p <- dim(arrays[[1]])[1]
+  m <- length(arrays)
+  bind <- function(name, d) array(unlist(lapply(parts, `[[`, name), use.names = FALSE), d)
+  out <- list(H = bind("H", c(p, p, n)))
+  if (full) {
+    out$values <- do.call(rbind, lapply(parts, `[[`, "values"))
+    out$vectors <- bind("vectors", c(p, k, n))
+    # draws are the first dimension of cos2: bind along it
+    out$cos2 <- aperm(array(unlist(lapply(parts, function(x) aperm(x$cos2, c(2, 3, 1))),
+                                   use.names = FALSE), c(m, k, n)), c(3, 1, 2))
+  }
+  out
+}
+
+# The variance of every H along the eigenvectors of the average H (Aguirre et al. 2014).
+.krz_H_val_draws <- function(H) {
+  avgH <- rowMeans(H, dims = 2)
+  avgH.vec <- eigen(avgH, symmetric = TRUE)$vectors
+  list(avgH = avgH, H_val = .krz_H_val_cpp(H, avgH.vec))
+}
+
 # cov.matrices: list of samples, one per population.
-.krz_subspace_sample <- function(cov.matrices, k) {
-  by.draw <- .sample_list_by_draw(cov.matrices)
-  k <- .krz_default_k(by.draw[[1]], k)
-  n <- length(by.draw)
-  p <- nrow(by.draw[[1]][[1]])
-  traits <- rownames(by.draw[[1]][[1]])
+.krz_subspace_sample <- function(cov.matrices, k, parallel = FALSE) {
+  n.draws <- vapply(cov.matrices, .n_draws, numeric(1))
+  if (length(unique(n.draws)) != 1L)
+    stop("all samples in the list must have the same number of draws (they have ",
+         paste(n.draws, collapse = ", "), ").", call. = FALSE)
+  arrays <- lapply(cov.matrices, .sample_array, arg = "cov.matrices")
+  p <- dim(arrays[[1]])[1]
+  if (any(vapply(arrays, function(a) dim(a)[1], numeric(1)) != p))
+    stop("all samples in the list must have the same number of traits.", call. = FALSE)
+  if (is.null(k))
+    k <- max(1, round(p/2 - 1))
+  .check_krz_k(k, p)
+  n <- n.draws[[1]]
+  traits <- dimnames(arrays[[1]])[[1]]
   ids <- names(cov.matrices)
   if (is.null(ids)) ids <- paste0("m", seq_along(cov.matrices))
   edim <- paste0("e", seq_len(k))
-  res <- lapply(by.draw, .krz_core, k = k)
 
-  Hs <- lapply(res, `[[`, "H")
-  H <- .restore_sample(lapply(Hs, function(h) { dimnames(h) <- list(traits, traits); h }),
-                       cov.matrices[[1]])
-  values <- matrix(unlist(lapply(res, `[[`, "values"), use.names = FALSE), n, k, byrow = TRUE,
-                   dimnames = list(NULL, edim))
-  vectors <- array(unlist(lapply(res, `[[`, "vectors"), use.names = FALSE), c(p, k, n),
-                   dimnames = list(traits, edim, NULL))
-  angles <- aperm(array(unlist(lapply(res, `[[`, "angles"), use.names = FALSE),
-                        c(length(ids), k, n), dimnames = list(ids, edim, NULL)), c(3, 1, 2))
-  avgH <- Reduce("+", Hs) / n
-  dimnames(avgH) <- list(traits, traits)
-  avgH.vec <- eigen(avgH, symmetric = TRUE)$vectors
-  H_val <- t(vapply(Hs, function(h) colSums(avgH.vec * (h %*% avgH.vec)), numeric(p)))
-  H_val <- matrix(H_val, n, p, dimnames = list(NULL, seq_len(p)))
-  list(H = H, k_eVals_H = values, k_eVec_H = vectors, k_angles = angles,
-       avgH = avgH, H_val = H_val)
+  res <- .krz_draws(arrays, k, full = TRUE, parallel = parallel)
+  val <- .krz_H_val_draws(res$H)
+  H <- res$H
+  dimnames(H) <- list(traits, traits, NULL)
+  if (inherits(cov.matrices[[1]], "mcmc_sample") ||
+      .sample_layout(cov.matrices[[1]]) == "draws_first") {
+    H <- aperm(H, c(3, 1, 2))
+    if (inherits(cov.matrices[[1]], "mcmc_sample")) class(H) <- "mcmc_sample"
+  }
+  # clamp: rounding can put the squared cosine slightly outside [0, 1]
+  angles <- array(acos(sqrt(pmin(1, pmax(0, res$cos2)))) * (180/pi),
+                  c(n, length(arrays), k), dimnames = list(NULL, ids, edim))
+  list(H = H,
+       k_eVals_H = matrix(res$values, n, k, dimnames = list(NULL, edim)),
+       k_eVec_H = array(res$vectors, c(p, k, n), dimnames = list(traits, edim, NULL)),
+       k_angles = angles,
+       avgH = matrix(val$avgH, p, p, dimnames = list(traits, traits)),
+       H_val = matrix(val$H_val, n, p, dimnames = list(NULL, seq_len(p))))
 }
 
 .check_krz_k <- function(k, p) {
@@ -161,10 +218,4 @@ KrzSubspace <- function(cov.matrices, k = NULL){
   if (k > p)
     stop("k (", k, ") cannot be larger than the number of traits (", p, ").", call. = FALSE)
   invisible(TRUE)
-}
-
-# Shared subspace matrix H only, without the angles computed by KrzSubspace().
-.krz_H <- function(cov.matrices, k) {
-  Reduce("+", lapply(cov.matrices, function(x)
-    tcrossprod(eigen(x, symmetric = TRUE)$vectors[, seq_len(k), drop = FALSE])))
 }

@@ -130,6 +130,20 @@
   solve(crossprod(bartlett %*% scale.root))
 }
 
+# n inverse Wishart draws as a p x p x n array. Same draws as n calls to
+# .riwish(df, S) with the same seed (up to rounding), but the scale matrix is
+# inverted and factorized once and the loop runs in C++ (.riwish_cpp).
+.riwish_sample <- function(n, df, S) {
+  S <- as.matrix(S)
+  p <- nrow(S)
+  if (df < p) stop("inverse Wishart degrees of freedom must be at least the dimension")
+  root <- chol(solve(S))
+  storage.mode(root) <- "double"
+  out <- .riwish_cpp(as.integer(n), as.numeric(df), root)
+  dimnames(out) <- list(rownames(S), colnames(S), NULL)
+  out
+}
+
 # Highest posterior density intervals ------------------------------------------
 
 # Shortest interval containing `prob` of the samples, for each column of x.
