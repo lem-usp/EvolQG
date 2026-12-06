@@ -145,7 +145,7 @@ test_that("stanimal::fit_draws samples work", {
   k <- 8
   draws <- t(replicate(6, as.vector(cov2cor(RandomMatrix(k, 1, 1, 5)))))
   colnames(draws) <- paste0("corrG[", rep(1:k, k), ",", rep(1:k, each = k), "]")
-  fit <- try(stanimal::fit_draws(draws), silent = TRUE)
+  fit <- try(stanimal_fit_draws(draws), silent = TRUE)
   skip_if(inherits(fit, "try-error"), "fit_draws does not accept a bare draws matrix")
   x <- fit$corrG
   skip_if(is.null(x), "no corrG in fit_draws")

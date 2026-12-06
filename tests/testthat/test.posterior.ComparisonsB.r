@@ -257,7 +257,7 @@ test_that("a sample made with stanimal::fit_draws works", {
   k <- 5
   draws <- t(replicate(6, as.vector(RandomMatrix(k, 1, 1, 5))))
   colnames(draws) <- paste0("G[", rep(1:k, k), ",", rep(1:k, each = k), "]")
-  fit <- try(stanimal::fit_draws(draws), silent = TRUE)
+  fit <- try(stanimal_fit_draws(draws), silent = TRUE)
   skip_if(inherits(fit, "try-error"), "fit_draws does not accept a bare draws matrix")
   G <- fit$G
   skewers <- matrix(rnorm(k * 3), k, 3)

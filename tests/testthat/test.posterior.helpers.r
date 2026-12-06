@@ -47,7 +47,7 @@ test_that("a stanimal fit_draws object gives samples every layout helper accepts
   set.seed(3)
   draws <- t(replicate(12, as.vector(RandomMatrix(k, 1, 1, 5))))
   colnames(draws) <- vars
-  d <- stanimal::fit_draws(cbind(draws, `colnames<-`(draws, sub("G", "E", vars))),
+  d <- stanimal_fit_draws(cbind(draws, `colnames<-`(draws, sub("G", "E", vars))),
                            traits = c("a", "b", "c"))
   expect_equal(evolqg:::.sample_layout(d$G), "draws_last")
   expect_length(CalcEigenVar(d$G), 12)

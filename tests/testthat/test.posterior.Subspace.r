@@ -164,7 +164,7 @@ test_that("samples from stanimal::fit_draws work", {
     s <- make_sample(seed = seed)
     m <- t(apply(s, 3, as.vector))
     colnames(m) <- sprintf("G[%d,%d]", rep(1:4, 4), rep(1:4, each = 4))
-    stanimal::fit_draws(m, traits = paste0("t", 1:4))
+    stanimal_fit_draws(m, traits = paste0("t", 1:4))
   }
   ds <- lapply(1:3, fd)
   post <- list(popA = ds[[1]]$G, popB = ds[[2]]$G, popC = ds[[3]]$G)
