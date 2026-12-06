@@ -190,7 +190,6 @@ test_that("RandomSkewers list of samples shares vectors across draws and populat
 
 test_that("a stanimal fit_draws sample works in all five functions", {
   skip_if_not_installed("stanimal")
-  skip_if_not_installed("posterior")
   set.seed(1)
   k <- 4; n <- 8
   idx <- expand.grid(i = 1:k, j = 1:k)
@@ -199,7 +198,7 @@ test_that("a stanimal fit_draws sample works in all five functions", {
     colnames(m) <- sprintf("%s[%d,%d]", nm, idx$i, idx$j)
     m
   }
-  d <- stanimal::fit_draws(posterior::as_draws_matrix(cbind(mk("G"), mk("E"))))
+  d <- stanimal_fit_draws(cbind(mk("G"), mk("E")))
   expect_equal(dim(d$G), c(k, k, n))
   expect_length(KrzCor(d$G, d$E), n)
   expect_length(PCAsimilarity(d$G, d$E), n)

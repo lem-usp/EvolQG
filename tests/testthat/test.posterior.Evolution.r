@@ -237,7 +237,7 @@ test_that("samples made with stanimal::fit_draws work", {
   draws <- t(vapply(seq_len(n), function(i) {
     m <- crossprod(matrix(rnorm(9), 3)) + diag(3); as.vector(m) }, numeric(9)))
   colnames(draws) <- paste0("G[", rep(1:k, k), ",", rep(1:k, each = k), "]")
-  fd <- try(stanimal::fit_draws(posterior::as_draws_matrix(draws), traits = tn), silent = TRUE)
+  fd <- try(stanimal_fit_draws(draws, traits = tn), silent = TRUE)
   skip_if(inherits(fd, "try-error"), "fit_draws cannot be built from a synthetic draws matrix here")
   G <- fd$G
   means <- .evo_means(k, 5)
