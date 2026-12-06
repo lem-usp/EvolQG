@@ -57,7 +57,7 @@ Suggests:
     MASS
 LinkingTo: Rcpp, RcppArmadillo
 License: MIT + file LICENSE
-URL: https://github.com/diogro/evolqg
+URL: https://github.com/diogro/evolqg, https://diogro.github.io/evolqg/
 BugReports: https://github.com/diogro/evolqg/issues
 Encoding: UTF-8
 Config/roxygen2/version: 8.1.1

@@ -9,3 +9,6 @@
 ^revdep$
 ^\.DS_Store$
 ^\.Rhistory$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$
