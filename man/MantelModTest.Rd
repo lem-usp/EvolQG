@@ -11,7 +11,7 @@ MantelModTest(cor.hypothesis, cor.matrix, ...)
 \method{MantelModTest}{default}(
   cor.hypothesis,
   cor.matrix,
-  permutations = 1000,
+  permutations = NULL,
   MHI = FALSE,
   ...,
   landmark.dim = NULL,
@@ -22,7 +22,7 @@ MantelModTest(cor.hypothesis, cor.matrix, ...)
 \method{MantelModTest}{list}(
   cor.hypothesis,
   cor.matrix,
-  permutations = 1000,
+  permutations = NULL,
   MHI = FALSE,
   landmark.dim = NULL,
   withinLandmark = FALSE,
@@ -33,11 +33,14 @@ MantelModTest(cor.hypothesis, cor.matrix, ...)
 \arguments{
 \item{cor.hypothesis}{Hypothetical correlation matrix, with 1s within-modules and 0s between modules.}
 
-\item{cor.matrix}{Observed empirical correlation matrix.}
+\item{cor.matrix}{Observed empirical correlation matrix, or a posterior sample of correlation matrices
+(a traits x traits x draws array such as \code{stanimal::fit_draws(fit)$corrG}, or an \code{mcmc_sample}).
+The hypothesis stays a single matrix (or a list of them) and is used for every draw.}
 
 \item{...}{additional arguments passed to MantelCor}
 
-\item{permutations}{Number of permutations used in significance calculation.}
+\item{permutations}{Number of permutations used in significance calculation. The default, \code{NULL},
+means 1000 for a single matrix and 0 for a posterior sample (see Details).}
 
 \item{MHI}{Indicates if Modularity Hypothesis Index should be calculated instead of AVG Ratio.}
 
@@ -50,7 +53,10 @@ MantelModTest(cor.hypothesis, cor.matrix, ...)
 \item{parallel}{if TRUE computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
 }
 \value{
-Returns a vector with the matrix correlation, significance via Mantel, within- and between module correlation.
+For a single matrix, a vector with the matrix correlation, significance via Mantel, within- and between module correlation.
+For a posterior sample, a draws x statistics matrix with one row per draw and the columns \code{rho}, (\code{Probability} only
+if \code{permutations > 0}) and the AVG statistics. For a list of hypotheses and a posterior sample, a named list
+(one element per hypothesis) of such draws x statistics matrices.
 }
 \description{
 Calculates the correlation and Mantel significance test between a hypothetical binary modularity
@@ -59,6 +65,15 @@ This function is usually only called by TestModularity.
 }
 \details{
 CalcAVG can be used when a significance test is not required.
+
+A posterior sample is analysed draw by draw, and the quantity of interest is the posterior of
+the matrix correlation and of AVG+, AVG- and the ratio (or MHI), not a p-value per draw. So for a sample
+\code{permutations} defaults to 0: no permutations are done and there is no \code{Probability} column.
+If \code{permutations > 0} the column is added. It is, for each draw, the Mantel probability of that draw's
+correlation against the same set of permutations, shared by all draws and by all hypotheses (this is fast, and
+differences between draws reflect the matrices and not the permutations). It is the permutation
+probability given that draw, not a posterior probability. Extra arguments in \code{...} are only used with
+\code{landmark.dim} and a single matrix. Covariance matrices are not converted, as for a single matrix.
 
 The list method uses the same set of permutations for every hypothesis (except when \code{landmark.dim} is given, where \code{\link{MantelCor}} is called for each one). Hypotheses with no within-module pairs (all-zero, or modules with a single trait) or with all trait pairs within modules give an undefined correlation, and a warning is issued.
 }
@@ -80,6 +95,10 @@ diag(mod.cor) = 1
 mod.cor = (mod.cor + t(mod.cor))/2 # correlation matrices should be symmetric
 
 MantelModTest(cor.hypot, mod.cor)
+
+# A posterior sample (traits x traits x draws): the posterior of rho and of the AVG statistics
+sample.cor <- array(replicate(5, mod.cor), c(12, 12, 5))
+MantelModTest(cor.hypot, sample.cor)
 }
 \references{
 Porto, Arthur, Felipe B. Oliveira, Leila T. Shirai, Valderes Conto, and Gabriel Marroig. 2009. "The Evolution of Modularity in the Mammalian Skull I: Morphological Integration Patterns and Magnitudes." Evolutionary Biology 36 (1): 118-35. doi:10.1007/s11692-008-9038-3.

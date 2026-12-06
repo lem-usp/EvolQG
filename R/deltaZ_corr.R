@@ -27,6 +27,17 @@
 #' an array of dimensions n x n x k, with dimnames (matrix names, matrix names, skewer names), where
 #' the correlation between matrices i and j (j > i) for each skewer is in \code{[j, i, ]};
 #' the diagonal and upper triangle are 0.
+#'
+#' Posterior samples (a traits x traits x draws array from \code{stanimal::fit_draws()}, or an
+#' \code{mcmc_sample}) are compared draw by draw. Two samples are paired draw by draw and need the
+#' same number of draws, a sample and a single matrix reuse the matrix for every draw. With one
+#' skewer the result is a numeric vector with one correlation per draw, with several it is a
+#' draws x skewers matrix. The skewers are supplied by the user, so every draw is compared with the
+#' same ones.
+#'
+#' A plain list of samples (one per population, same number of draws) is passed to the list method
+#' once per draw. The result is a list with one element per draw, each element being what the list
+#' method returns for that draw.
 #' @export
 #' @useDynLib evolqg, .registration = TRUE
 #' @rdname DeltaZCorr
@@ -46,6 +57,12 @@
 #' # all pairs in a list, one 10 x 10 matrix of correlations per skewer
 #' DeltaZCorr(list(x, y, RandomMatrix(10)), skewers = skewers)
 #'
+#' # posterior samples: traits x traits x draws arrays, as from stanimal::fit_draws(fit)$G
+#' sims <- array(replicate(20, RandomMatrix(10, 1, 1, 10)), c(10, 10, 20))
+#' sims2 <- array(replicate(20, RandomMatrix(10, 1, 1, 10)), c(10, 10, 20))
+#' DeltaZCorr(sims, sims2, skewers)     # draws x skewers
+#' DeltaZCorr(sims, y, skewers[, 1])    # one value per draw
+#'
 #' @keywords matrixcomparison
 #' @keywords matrixcorrelation
 #' @keywords randomskewers
@@ -64,6 +81,13 @@ DeltaZCorr <- function(cov.x, cov.y, skewers, ...) UseMethod("DeltaZCorr")
 #' @rdname DeltaZCorr
 #' @export
 DeltaZCorr.default <- function (cov.x, cov.y, skewers, ...) {
+  .check_not_fit(cov.x, "cov.x")
+  if (!missing(cov.y)) .check_not_fit(cov.y, "cov.y")
+  if (.is_sample(cov.x) || (!missing(cov.y) && .is_sample(cov.y))) {
+    skewers <- .check_skewers(skewers, .n_sample_traits(if (.is_sample(cov.x)) cov.x else cov.y))
+    return(.sample_pair_stat(cov.x, cov.y, DeltaZCorr.default, skewers = skewers,
+                             args = c("cov.x", "cov.y")))
+  }
   cov.x <- as.matrix(cov.x)
   cov.y <- as.matrix(cov.y)
   if (!identical(dim(cov.x), dim(cov.y)) || nrow(cov.x) != ncol(cov.x))
@@ -79,6 +103,13 @@ DeltaZCorr.default <- function (cov.x, cov.y, skewers, ...) {
 #' @export
 DeltaZCorr.list <- function (cov.x, cov.y = NULL, skewers, parallel = FALSE, ...)
   {
+    .check_not_fit(cov.x, "cov.x")
+    .check_not_fit(cov.y, "cov.y")
+    if (.is_sample_list(cov.x) || (!is.null(cov.y) && .is_sample(cov.y))) {
+      skewers <- .check_skewers(skewers, .list_sample_traits(cov.x, cov.y))
+      return(.per_draw_list_method(cov.x, cov.y, parallel, function(x, y)
+        DeltaZCorr.list(x, y, skewers, parallel = FALSE)))
+    }
     if (length(cov.x) < 1) stop("cov.x must contain at least one matrix")
     skewers <- .check_skewers(skewers, nrow(cov.x[[1]]))
     num.skewers <- ncol(skewers)

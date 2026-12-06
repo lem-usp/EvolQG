@@ -28,6 +28,16 @@
 #' values and probabilities of all comparisons.
 #' If repeat.vector is passed, comparison matrix is corrected above
 #' diagonal and repeatabilities returned in diagonal.
+#'
+#' For two samples, a numeric vector with one correlation per draw, of class
+#' \code{\link{posterior_comparison}}. For a sample
+#' and a single matrix, a data frame with one row per draw (a \code{.id} column
+#' and \code{correlations}). For a list of m samples and no cor.y, an m x m x draws
+#' array of the matrix correlations (comparisons in the lower triangle,
+#' repeatabilities on the diagonal if repeat.vector is given, list names as
+#' dimnames). The probabilities are dropped because no permutation test is run.
+#' For a list of samples and a matrix or sample cor.y, a draws x m matrix,
+#' columns named after the list.
 #' @details MantelCor computes the Pearson correlation between the elements
 #' of the lower triangles (excluding the diagonal) of the two matrices. Its
 #' significance comes from a permutation test: the rows and columns of
@@ -52,11 +62,38 @@
 #' including those between coordinates of the same landmark (the diagonal is
 #' always excluded).
 #'
-#' If \code{cor.x} and \code{cor.y} are \code{mcmc_sample} objects, the i-th
-#' sample of each is compared, and a vector with one value per sample is returned
-#' (both are converted to correlations with \code{cov2cor}).
+#' \strong{Posterior samples.} \code{cor.x} and \code{cor.y} can also be a
+#' posterior sample: an \code{mcmc_sample} (draws x traits x traits) or a numeric
+#' traits x traits x draws array, as returned by \code{stanimal::fit_draws(fit)$corrG}.
+#' Both layouts give the same numbers and can be mixed. Two samples are compared
+#' draw by draw (the i-th draw of each) and must have the same number of draws.
+#' A sample and a single matrix, in either order, compare every draw with the
+#' matrix. A plain list of samples (one per population) is compared draw by draw.
+#' Passing a whole fit instead of one of its matrix samples is an error.
+#'
+#' For a sample, \code{MantelCor} does \emph{not} run the permutation test: it
+#' returns the same matrix correlation as \code{MatrixCor}, one per draw, with no
+#' probability, and \code{permutations}, \code{landmark.dim}, \code{withinLandmark}
+#' and \code{mod} are ignored. Every draw is converted to a correlation matrix
+#' with \code{cov2cor} first, so covariance samples are accepted, and the warning
+#' about matrices that are not correlation matrices does not apply to samples.
+#' A permutation p-value per draw would need \code{permutations} correlations for
+#' each of thousands of draws and has no natural summary across the posterior.
 #' @note If the significance is not needed, MatrixCor provides the
 #' correlation and skips the permutations, so it is much faster.
+#' @param baseline Only used when both arguments are posterior samples. If TRUE (the default) the
+#' same comparison is also done within each sample, every draw against another draw of its own
+#' sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+#' a plain numeric vector is returned. For a list of samples the baseline of each sample fills the diagonal of every
+#' comparison matrix, unless \code{repeat.vector} is given.
+#' @section Reading the posterior of a comparison:
+#' Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+#' the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+#' For two samples the result therefore includes a baseline: the same comparison within each sample,
+#' every draw against another draw of its own sample, which shows the values expected when the two
+#' matrices are the same. Printing the result shows the between-sample values, the two baselines and
+#' their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+#' has no baseline.
 #' @export
 #' @rdname MantelCor
 #' @references Mantel, N. (1967). The detection of disease clustering and a generalized regression approach. Cancer Research 27(2): 209-220.
@@ -80,6 +117,12 @@
 #' c4 <- RandomMatrix(10)
 #' MantelCor(cor.list, c4)
 #'
+#' # posterior samples: traits x traits x draws arrays, like stanimal::fit_draws(fit)$corrG
+#' S1 <- array(replicate(5, cov2cor(RandomMatrix(4, 1, 1, 5))), c(4, 4, 5))
+#' S2 <- array(replicate(5, cov2cor(RandomMatrix(4, 1, 1, 5))), c(4, 4, 5))
+#' MantelCor(S1, S2)     # matrix correlation per draw, no permutation test
+#' MatrixCor(list(pop1 = S1, pop2 = S2))
+#'
 #' \dontrun{
 #' #Multiple threads can be used with some foreach backend library, like doParallel or doMC
 #' library(doParallel)
@@ -96,6 +139,11 @@ MantelCor <- function (cor.x, cor.y, ...) UseMethod("MantelCor")
 #' @export
 MantelCor.default <- function (cor.x, cor.y, permutations = 1000, ...,
                                landmark.dim = NULL, withinLandmark = FALSE, mod = FALSE) {
+  if (missing(cor.y)) cor.y <- NULL
+  .check_not_fit(cor.x, "cor.x")
+  .check_not_fit(cor.y, "cor.y")
+  if (.is_sample(cor.x) || .is_sample(cor.y))
+    return(.sample_compare(MantelCor, cor.x, cor.y, ..., args = c("cor.x", "cor.y")))
   if(!mod && !(.is_cor_matrix(cor.x) && .is_cor_matrix(cor.y)))
     warning("Matrices do not appear to be correlation matrices. Use with caution.")
   if(!is.null(landmark.dim)){
@@ -138,8 +186,12 @@ lower.tri.land <- function(x, landmark.dim = NULL){
 #' @export
 MantelCor.list <- function (cor.x, cor.y = NULL,
                             permutations = 1000, repeat.vector = NULL,
-                            parallel = FALSE, ...)
+                            parallel = FALSE, baseline = TRUE, ...)
 {
+  .check_not_fit(cor.x, "cor.x")
+  .check_not_fit(cor.y, "cor.y")
+  if (.is_sample_list(cor.x))
+    return(.matrixcor_sample_list(cor.x, cor.y, repeat.vector, parallel, baseline))
   if (is.null (cor.y)) {
     output <- ComparisonMap(cor.x,
                          function(x, cor.y) MantelCor(x, cor.y, permutations, ...),
@@ -158,9 +210,22 @@ MantelCor.list <- function (cor.x, cor.y = NULL,
 #' @rdname MantelCor
 #' @method MantelCor mcmc_sample
 #' @export
-MantelCor.mcmc_sample <- function (cor.x, cor.y, ..., parallel = FALSE)
+MantelCor.mcmc_sample <- function (cor.x, cor.y, ..., parallel = FALSE, baseline = TRUE)
 {
-  MatrixCor(cor.x, cor.y, parallel = parallel)
+  # no permutation test for a sample: the matrix correlation of every draw
+  MatrixCor(cor.x, cor.y, parallel = parallel, baseline = baseline)
+}
+
+# A list of samples: MatrixCor.list for every draw, after cov2cor like the
+# .mcmc_sample method. The correlations of the lists methods are returned
+# as an array (see .sample_list_compare).
+.matrixcor_sample_list <- function(cor.x, cor.y, repeat.vector, parallel, baseline = TRUE) {
+  .sample_list_compare(cor.x, cor.y, f = cov2cor, parallel = parallel,
+                       args = c("cor.x", "cor.y"),
+                       within = if (isTRUE(baseline) && is.null(repeat.vector)) function(s)
+                         MatrixCor(s, .rotate_sample(s), baseline = FALSE),
+                       per.draw = function(m, y)
+                         MatrixCor.list(m, y, repeat.vector = repeat.vector))
 }
 
 #' @export
@@ -172,6 +237,11 @@ MatrixCor <- function (cor.x, cor.y, ...) UseMethod("MatrixCor")
 #' @export
 MatrixCor.default <- function (cor.x, cor.y, ...)
 {
+  if (missing(cor.y)) cor.y <- NULL
+  .check_not_fit(cor.x, "cor.x")
+  .check_not_fit(cor.y, "cor.y")
+  if (.is_sample(cor.x) || .is_sample(cor.y))
+    return(.sample_compare(MatrixCor, cor.x, cor.y, ..., args = c("cor.x", "cor.y")))
   if(!(.is_cor_matrix(cor.x) && .is_cor_matrix(cor.y)))
     warning("Matrices do not appear to be correlation matrices. Use with caution.")
   c("correlations" = cor(cor.x[lower.tri(cor.x)], cor.y[lower.tri(cor.y)], ...))
@@ -182,8 +252,12 @@ MatrixCor.default <- function (cor.x, cor.y, ...)
 #' @export
 MatrixCor.list <- function (cor.x, cor.y = NULL,
                             permutations = 1000, repeat.vector = NULL,
-                            parallel = FALSE, ...)
+                            parallel = FALSE, baseline = TRUE, ...)
 {
+  .check_not_fit(cor.x, "cor.x")
+  .check_not_fit(cor.y, "cor.y")
+  if (.is_sample_list(cor.x))
+    return(.matrixcor_sample_list(cor.x, cor.y, repeat.vector, parallel, baseline))
   if (length(cor.x) < 1) stop("cor.x must contain at least one matrix")
   if (!all(vapply(cor.x, .is_cor_matrix, logical(1))) ||
       (!is.null(cor.y) && !.is_cor_matrix(cor.y)))
@@ -212,19 +286,30 @@ MatrixCor.list <- function (cor.x, cor.y = NULL,
 #' @rdname MantelCor
 #' @method MatrixCor mcmc_sample
 #' @export
-MatrixCor.mcmc_sample <- function (cor.x, cor.y, ..., parallel = FALSE)
+MatrixCor.mcmc_sample <- function (cor.x, cor.y, ..., parallel = FALSE, baseline = TRUE)
 {
+  if (missing(cor.y) || is.null(cor.y))
+    stop("`cor.x` is a sample of matrices: supply `cor.y` (a matrix, or a sample with the same number of draws).",
+         call. = FALSE)
+  .check_not_fit(cor.y, "cor.y")
+  if (.is_sample(cor.y)) cor.y <- .as_mcmc_sample(cor.y, "cor.y")
   if (inherits(cor.y, "mcmc_sample")) {
     n <- dim(cor.x)[1]
     if(dim(cor.y)[1] != n) stop("samples must be of same size")
-    output <- .evq_lapply(seq_len(n), function(i) MatrixCor(cov2cor(cor.x[i,,]),
-                                                            cov2cor(cor.y[i,,]))[["correlations"]],
-                          parallel = parallel)
+    # cov2cor gives unit diagonals, so the "not a correlation matrix" check of
+    # the default method is skipped (it would otherwise run once per draw)
+    cor.lower <- function(m) { m <- cov2cor(m); m[lower.tri(m)] }
+    output <- .warn_once(.evq_lapply(seq_len(n), function(i) cor(cor.lower(cor.x[i,,]),
+                                                                 cor.lower(cor.y[i,,])),
+                                     parallel = parallel))
     output <- as.numeric(unlist(output))
+    if (isTRUE(baseline))
+      output <- .with_baseline(output, cor.x, cor.y, function(a, b)
+        MatrixCor(a, b, parallel = parallel, baseline = FALSE), "MatrixCor")
   } else{
-    output <- SingleComparisonMap(.mcmc_to_list(cor.x, cov2cor), cov2cor(cor.y),
-                                  function(x, y) MatrixCor(x, y),
-                                  parallel = parallel)
+    output <- .warn_once(SingleComparisonMap(.mcmc_to_list(cor.x, cov2cor), cov2cor(cor.y),
+                                             function(x, y) MatrixCor(x, y),
+                                             parallel = parallel))
   }
   return(output)
 }

@@ -2,13 +2,15 @@
 #'
 #' Estimate geometric mean for a set of covariance matrices
 #'
-#' @param matrix.array k x k x m array of covariance matrices, with k traits and m matrices
+#' @param matrix.array k x k x m array of covariance matrices, with k traits and m matrices.
+#' A posterior sample from \code{stanimal::fit_draws} has this layout, so its draws are averaged directly.
+#' An \code{mcmc_sample} (draws x traits x traits) is also accepted.
 #' @param tol relative tolerance for the stopping rule: iteration stops when the spectral norm of the
 #' mean of the log-mapped matrices (the Riemannian gradient) falls below \code{tol} times the Frobenius norm of the current mean
 #' @details The mean is the Karcher (geometric, Riemannian) mean, computed by the Richardson-like
 #' iteration of Bini and Iannazzo (2013). For two matrices it is the exact geometric mean
 #' \eqn{A^{1/2}(A^{-1/2} B A^{-1/2})^{1/2} A^{1/2}}. A single matrix is returned as is.
-#' @return geometric mean covariance matrix
+#' @return geometric mean covariance matrix (a single k x k matrix, also for a posterior sample)
 #' 
 #' @rdname MeanMatrix
 #' @references Bini, D. A., Iannazzo, B. 2013. Computing the Karcher Mean of Symmetric
@@ -19,6 +21,9 @@
 #' @examples
 #' matrices <- simplify2array(RandomMatrix(5, 10, 1, 3))
 #' MeanMatrix(matrices)
+#'
+#' # an mcmc_sample (draws first) gives the same mean
+#' MeanMatrix(structure(aperm(matrices, c(3, 1, 2)), class = "mcmc_sample"))
 #' 
 #' @seealso \code{\link{EigenTensorDecomposition}}, \code{\link{RiemannDist}}
 #'
@@ -26,6 +31,9 @@
 #' 
 MeanMatrix <- function (matrix.array, tol = 1e-10)
 {
+  .check_not_fit(matrix.array, "matrix.array")
+  if (inherits(matrix.array, "mcmc_sample"))
+    matrix.array <- aperm(unclass(matrix.array), c(2, 3, 1))
   A <- matrix.array
   k <- dim(A)[1]
   m <- dim(A)[3]

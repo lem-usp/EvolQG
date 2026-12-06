@@ -9,7 +9,9 @@ PhyloCompare(tree, node.data, ComparisonFunc = PCAsimilarity, ...)
 \arguments{
 \item{tree}{phylogenetic tree}
 
-\item{node.data}{list of node data}
+\item{node.data}{list of node data. It can also be a list of posterior samples, one per node (for example the output of
+\code{\link{PhyloW}} on a list of samples), all with the same number of draws and layout (traits x traits x draws arrays
+or \code{mcmc_sample} objects).}
 
 \item{ComparisonFunc}{comparison function, default is PCAsimilarity}
 
@@ -17,6 +19,11 @@ PhyloCompare(tree, node.data, ComparisonFunc = PCAsimilarity, ...)
 }
 \value{
 list with a data.frame of calculated comparisons for each node, using labels or numbers from tree; and a list of comparisons for plotting using phytools (see examples)
+
+If \code{node.data} is a list of samples, a list with one element per draw, each the result described above
+for the matrices of that draw. \code{ComparisonFunc} is applied to single matrices, draw i of one node against
+draw i of its sister, so it does not need to support samples. Warnings raised by \code{ComparisonFunc} in the draws
+are collapsed into one.
 }
 \description{
 Calculates the comparison of some statistic between sister groups along a phylogeny

@@ -4,7 +4,8 @@
 #' adjusted to the number of zeros in the hypothesis using a linear regression. Best hypothesis can
 #' be assessed using a jack-knife procedure.
 #' 
-#' @param c.matrix Correlation or covariance matrix
+#' @param c.matrix Correlation or covariance matrix, or a posterior sample of them (a traits x traits x draws
+#' array such as \code{stanimal::fit_draws(fit)$corrG}, or an \code{mcmc_sample}). See Details.
 #' @param ind.data Matrix of residuals or individual measurements
 #' @param modularity.hypot Matrix of hypothesis. Each line represents a trait and each column a module.
 #' if modularity.hypot[i,j] == 1, trait i is in module j.
@@ -29,10 +30,30 @@
 #' }
 #' If the best hypothesis is the null (no modules, identity matrix) a warning is issued and
 #' \code{Modularity_hypothesis} is the identity matrix (each trait in its own module).
+#' For a posterior sample, MINT is run on every draw (the hypotheses are combined once) and the output
+#' is organised so that the posterior of the ranking is easy to summarise, see Value.
+#' \code{significance = TRUE} is an error for a sample: the goodness of fit test simulates \code{sample.size}
+#' individuals from the hypothesised matrix of each matrix, and \code{sample.size} has no meaning for a
+#' posterior draw, which is not an estimate from a finite sample of individuals. The corrected gamma
+#' regression is done separately in each draw. Covariance matrices are not converted, as for a single matrix.
 #' @note Hypothesis can be named as column names, and these will be used to make labels in the 
 #' output. 
 #' @return Dataframe with ranked hypothesis, ordered by the corrected gamma value
 #' Jackknife will return the best hypothesis for each sample.
+#' For a posterior sample, a list with
+#' \itemize{
+#' \item \code{gamma_rank}: long data frame with one row per draw and hypothesis combination (columns \code{draw},
+#' \code{.id}, \code{.n}, \code{rank}, \code{corrected.gamma}, \code{raw.gamma}), ordered by draw and then by
+#' corrected gamma, so that \code{rank} is the rank within the draw.
+#' \item \code{corrected.gamma}, \code{raw.gamma}: draws x hypotheses matrices, the columns named by
+#' combination and in the order of \code{.n}.
+#' \item \code{best_per_draw}: the best combination in each draw.
+#' \item \code{best_summary}: one row per combination (\code{.id}, \code{.n}, \code{prob_best} the fraction of
+#' draws in which it is best, \code{mean_rank}, \code{mean_corrected.gamma}), ordered by \code{prob_best}.
+#' \item \code{Modularity_hypothesis}: the hypothesis matrix of the most frequently best combination
+#' (the identity, with a warning, if that is the null).
+#' }
+#' If there is a single hypothesis vector, a numeric vector with the gamma of each draw.
 #' @export
 #' @aliases JackKnifeMINT
 #' @references 
@@ -64,6 +85,10 @@
 #' colnames(hypothetical.modules) <- letters[1:7]
 #'  
 #' MINT(mod.cor, hypothetical.modules)
+#'
+#' # A posterior sample (traits x traits x draws) gives the posterior of the ranking
+#' sample.cor <- array(replicate(5, mod.cor), c(15, 15, 5))
+#' MINT(sample.cor, hypothetical.modules)$best_summary
 #' 
 #' random_var = runif(15, 1, 10)
 #' mod.data = matrix(rnorm(100*15), 100) %*% chol(sqrt(outer(random_var, random_var)) * mod.cor)
@@ -75,6 +100,8 @@
 #'        geom_errorbar(aes(ymin = lower.corrected, ymax = upper.corrected))
 MINT <- function(c.matrix, modularity.hypot, 
                             significance = FALSE, sample.size = NULL, iterations = 1000){
+  .check_not_fit(c.matrix, "c.matrix")
+  if(.is_sample(c.matrix)) return(.mint_sample(c.matrix, modularity.hypot, significance))
   cor.hypot.list = CombineHypot(modularity.hypot)
   if(is.list(cor.hypot.list)){
     if(is.null(colnames(modularity.hypot))) colnames(modularity.hypot) <- seq_len(dim(modularity.hypot)[2])
@@ -96,6 +123,49 @@ MINT <- function(c.matrix, modularity.hypot,
 }
 
 .mint_gamma <- function(S, S_0) sum((S - S_0)^2)
+
+# MINT for every draw of a sample, see the Value section of ?MINT.
+.mint_sample <- function(c.matrix, modularity.hypot, significance = FALSE) {
+  if(isTRUE(significance))
+    stop("`significance = TRUE` is not available for a posterior sample: the goodness of fit test ",
+         "simulates `sample.size` individuals from each hypothesised matrix, which has no meaning ",
+         "for a posterior draw. Use significance = FALSE and summarise the posterior of the ranking.",
+         call. = FALSE)
+  cor.hypot.list <- CombineHypot(modularity.hypot)
+  mats <- .sample_list(c.matrix, arg = "c.matrix")
+  if(!is.list(cor.hypot.list))
+    return(unname(vapply(mats, function(m) .mint_gamma(m, m * cor.hypot.list), numeric(1))))
+  if(is.null(colnames(modularity.hypot))) colnames(modularity.hypot) <- seq_len(dim(modularity.hypot)[2])
+  per.draw <- lapply(mats, function(m) SingleMINT(cor.hypot.list, m))
+  ids <- per.draw[[1]]$.id
+  n.draws <- length(mats)
+  corrected <- do.call(rbind, lapply(per.draw, function(d) d$corrected.gamma))
+  raw <- do.call(rbind, lapply(per.draw, function(d) d$raw.gamma))
+  ranks <- do.call(rbind, lapply(per.draw, function(d) d$rank))
+  dimnames(corrected) <- dimnames(raw) <- dimnames(ranks) <- list(NULL, ids)
+  long <- data.frame(draw = rep(seq_len(n.draws), each = length(ids)),
+                     .id = rep(ids, n.draws), .n = rep(seq_along(ids), n.draws),
+                     rank = as.vector(t(ranks)), corrected.gamma = as.vector(t(corrected)),
+                     raw.gamma = as.vector(t(raw)), stringsAsFactors = FALSE)
+  long <- long[order(long$draw, long$corrected.gamma), ]
+  rownames(long) <- NULL
+  best.n <- long$.n[!duplicated(long$draw)]
+  summ <- data.frame(.id = ids, .n = seq_along(ids),
+                     prob_best = tabulate(best.n, length(ids))/n.draws,
+                     mean_rank = colMeans(ranks),
+                     mean_corrected.gamma = colMeans(corrected), stringsAsFactors = FALSE)
+  summ <- summ[order(-summ$prob_best, summ$mean_corrected.gamma), ]
+  rownames(summ) <- NULL
+  best.mask <- attr(cor.hypot.list, "masks")[[summ$.n[1]]]
+  if(!any(best.mask)){
+    warning("The null hypothesis (no modules) is the most frequent best hypothesis; ",
+            "returning an identity hypothesis matrix.")
+    best <- diag(nrow(modularity.hypot))
+    rownames(best) <- rownames(modularity.hypot)
+  } else best <- modularity.hypot[, best.mask]
+  list(gamma_rank = long, corrected.gamma = corrected, raw.gamma = raw,
+       best_per_draw = ids[best.n], best_summary = summ, Modularity_hypothesis = best)
+}
 
 SingleMINT <- function(cor.hypot.list, c.matrix, 
                            significance = FALSE, sample.size = NULL, iterations = 1000) {

@@ -3,7 +3,13 @@
 #' Calculates integration indexes based on eigenvalue dispersion of covariance 
 #' or correlation matrices. 
 #'
-#' @param matrix Covariance/correlation matrix
+#' @param matrix Covariance/correlation matrix, or a posterior sample of them: a
+#' traits x traits x draws array (as from \code{stanimal::fit_draws()}) or an \code{mcmc_sample}.
+#' A sample returns a numeric vector with one value per draw, computed with the same
+#' \code{sd}, \code{rel} and \code{keep.positive}. The sample size correction (\code{sample})
+#' is an error for a posterior sample: it removes the eigenvalue variance expected from
+#' sampling error in a matrix estimated from data, and the draws of a posterior already
+#' carry that uncertainty.
 #' @param sd Logical. Default is FALSE. If TRUE, estimates eigenvalue standard 
 #' deviation. If FALSE, estimate the eigenvalue variance.
 #' @param rel Logical. If TRUE, scales eigenvalue dispersion value by the 
@@ -81,15 +87,35 @@
 #' # and with the integration measured corrected for sampling error
 #' CalcEigenVar(sample_cov.matrix,sample=10)
 #' 
+#' # a posterior sample, one value per draw
+#' G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+#' CalcEigenVar(G)
 #' @keywords correlation
 #' @keywords integration
 #' @keywords eigenvalues
 
 CalcEigenVar<-function(matrix, sd=FALSE, rel=TRUE, sample=NULL, 
                        keep.positive=TRUE) {
+  .check_not_fit(matrix, "matrix")
+  if (.is_sample(matrix)) {
+    if (!is.null(sample))
+      stop("`sample` cannot be used with a posterior sample of matrices. It corrects for the sampling ",
+           "error of a matrix estimated from `sample` individuals, and the draws of a posterior already ",
+           "carry that uncertainty. Use sample = NULL.", call. = FALSE)
+    mats <- .sample_list(matrix, arg = "matrix")
+    out <- .collapse_warnings(
+      vapply(mats, CalcEigenVar, numeric(1), sd = sd, rel = rel, sample = sample,
+             keep.positive = keep.positive, USE.NAMES = FALSE),
+      length(mats))
+    return(out)
+  }
   if(!isSymmetric(matrix)) stop("covariance matrix must be symmetric.")
-  
-  eigenv <- eigen(matrix, only.values = TRUE)$values
+  .eigenvar_values(eigen(matrix, only.values = TRUE)$values, sd, rel, sample, keep.positive)
+}
+
+# The computation of CalcEigenVar from the eigenvalues of a symmetric matrix.
+.eigenvar_values <- function(eigenv, sd = FALSE, rel = TRUE, sample = NULL,
+                             keep.positive = TRUE) {
   if(keep.positive) eigenv <- eigenv[which(zapsmall(eigenv)>0)]
   m <- mean(eigenv)
   n <- length(eigenv)

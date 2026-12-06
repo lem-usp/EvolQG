@@ -4,24 +4,49 @@
 \alias{MatrixCompare}
 \title{Matrix Compare}
 \usage{
-MatrixCompare(cov.x, cov.y, id = ".id")
+MatrixCompare(cov.x, cov.y, id = ".id", baseline = TRUE)
 }
 \arguments{
-\item{cov.x}{covariance or correlation matrix}
+\item{cov.x}{covariance or correlation matrix, or a posterior sample of them (a traits x traits x
+draws array as returned by \code{stanimal::fit_draws}, or an \code{mcmc_sample})}
 
-\item{cov.y}{covariance or correlation matrix}
+\item{cov.y}{covariance or correlation matrix, or a posterior sample. Two samples are paired draw by
+draw and need the same number of draws. A single matrix is compared with every draw of a sample.}
 
 \item{id}{name of the comparison column}
+
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same correlations are also computed within each sample, every draw against another draw of its
+own sample, and returned in the columns \code{within.x} and \code{within.y}.}
 }
 \value{
-data.frame of comparisons
+data.frame of comparisons. For a sample, one data.frame with one row per draw and
+method: a column \code{draw} (1, 2, ...), the column \code{correlation}, for two samples the
+baseline columns \code{within.x} and \code{within.y}, and the method column named \code{id}.
 }
 \description{
 Compare two matrices using all available methods. Currently RandomSkewers, MantelCor, KrzCor and PCASimilarity
+}
+\details{
+For a posterior sample only the four correlations are returned. The probabilities of the
+single matrix result come from a permutation test (Mantel) and from a null distribution of random
+vectors (random skewers). They test one pair of matrices and are not posterior quantities, so they
+are not computed for each draw. The Mantel row is the matrix correlation (\code{\link{MatrixCor}})
+of the correlation matrices. The random skewers of all draws use the same 10000 random vectors,
+drawn once per call, so differences between draws reflect the matrices and not the vectors.
+
+The similarity between two posterior draws is lower than the similarity between the matrices they
+estimate. The columns \code{within.x} and \code{within.y} give the values expected when the two
+matrices are the same, see \code{\link{posterior_comparison}}.
 }
 \examples{
 
 cov.x = RandomMatrix(10, 1, 1, 10)
 cov.y = RandomMatrix(10, 1, 10, 20)
 MatrixCompare(cov.x, cov.y)
+
+# posterior samples (traits x traits x draws)
+x <- array(replicate(3, RandomMatrix(5, 1, 1, 5)), c(5, 5, 3))
+y <- array(replicate(3, RandomMatrix(5, 1, 1, 5)), c(5, 5, 3))
+MatrixCompare(x, y)
 }

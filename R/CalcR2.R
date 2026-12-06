@@ -4,7 +4,9 @@
 #'
 #' Warning: CalcEigenVar is strongly preferred and should probably be used in place of this function.
 #'
-#' @param c.matrix Covariance or correlation matrix.
+#' @param c.matrix Covariance or correlation matrix, or a posterior sample of them (a
+#' traits x traits x draws array or an \code{mcmc_sample}). A sample returns a numeric
+#' vector with one value per draw and the deprecation warning is given once.
 #' @return Mean squared value of off diagonal elements of correlation matrix
 #' @export
 #' @author Diogo Melo, Guilherme Garcia
@@ -18,12 +20,17 @@
 #' # CalcR2 converts covariance matrices to correlation matrices internally
 #' CalcR2(cov.matrix)
 #' CalcR2(cov2cor(cov.matrix))
+#'
+#' # a posterior sample, one value per draw
+#' G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+#' CalcR2(G)
 #' @keywords correlation
 #' @keywords integration
 
 CalcR2 <- function (c.matrix){
     .Deprecated("CalcEigenVar", package=NULL, "CalcR2 is deprecated. CalcEigenVar is strongly preferred and should be used instead.")
-    cor.matrix = cov2cor(c.matrix)
-    return (mean (cor.matrix [lower.tri (cor.matrix)]^2))
+    .check_not_fit(c.matrix, "c.matrix")
+    if (.is_sample(c.matrix)) return(.sample_stat(c.matrix, .r2, arg = "c.matrix"))
+    .r2(c.matrix)
 }
 

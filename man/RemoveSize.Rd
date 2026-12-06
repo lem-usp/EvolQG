@@ -7,22 +7,29 @@
 RemoveSize(cov.matrix)
 }
 \arguments{
-\item{cov.matrix}{Covariance matrix}
+\item{cov.matrix}{Covariance matrix, or a posterior sample of covariance matrices: a
+traits x traits x draws array (as returned by \code{stanimal::fit_draws}) or an \code{mcmc_sample}.}
 }
 \value{
-Altered covariance matrix with no variation on former first principal component
+Altered covariance matrix with no variation on former first principal component.
+For a sample, a sample of size-removed matrices in the layout and class of the input.
 }
 \description{
 Removes first principal component effect in a covariance matrix.
 }
 \details{
 Function sets the first eigenvalue to zero.
+For a sample, every draw is treated separately.
 }
 \examples{
 cov.matrix <- RandomMatrix(10, 1, 1, 10)
 no.size.cov.matrix <- RemoveSize(cov.matrix)
 eigen(cov.matrix)
 eigen(no.size.cov.matrix)
+
+# a posterior sample (traits x traits x draws)
+sample <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+dim(RemoveSize(sample))
 }
 \author{
 Diogo Melo, Guilherme Garcia

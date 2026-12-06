@@ -23,7 +23,8 @@ JackKnifeMINT(
 )
 }
 \arguments{
-\item{c.matrix}{Correlation or covariance matrix}
+\item{c.matrix}{Correlation or covariance matrix, or a posterior sample of them (a traits x traits x draws
+array such as \code{stanimal::fit_draws(fit)$corrG}, or an \code{mcmc_sample}). See Details.}
 
 \item{modularity.hypot}{Matrix of hypothesis. Each line represents a trait and each column a module.
 if modularity.hypot[i,j] == 1, trait i is in module j.}
@@ -49,6 +50,20 @@ registered, like doParallel.}
 \value{
 Dataframe with ranked hypothesis, ordered by the corrected gamma value
 Jackknife will return the best hypothesis for each sample.
+For a posterior sample, a list with
+\itemize{
+\item \code{gamma_rank}: long data frame with one row per draw and hypothesis combination (columns \code{draw},
+\code{.id}, \code{.n}, \code{rank}, \code{corrected.gamma}, \code{raw.gamma}), ordered by draw and then by
+corrected gamma, so that \code{rank} is the rank within the draw.
+\item \code{corrected.gamma}, \code{raw.gamma}: draws x hypotheses matrices, the columns named by
+combination and in the order of \code{.n}.
+\item \code{best_per_draw}: the best combination in each draw.
+\item \code{best_summary}: one row per combination (\code{.id}, \code{.n}, \code{prob_best} the fraction of
+draws in which it is best, \code{mean_rank}, \code{mean_corrected.gamma}), ordered by \code{prob_best}.
+\item \code{Modularity_hypothesis}: the hypothesis matrix of the most frequently best combination
+(the identity, with a warning, if that is the null).
+}
+If there is a single hypothesis vector, a numeric vector with the gamma of each draw.
 }
 \description{
 Combines and compares many modularity hypothesis to a covariance matrix. Comparison values are
@@ -68,6 +83,12 @@ matrices are both compared on the correlation scale.
 }
 If the best hypothesis is the null (no modules, identity matrix) a warning is issued and
 \code{Modularity_hypothesis} is the identity matrix (each trait in its own module).
+For a posterior sample, MINT is run on every draw (the hypotheses are combined once) and the output
+is organised so that the posterior of the ranking is easy to summarise, see Value.
+\code{significance = TRUE} is an error for a sample: the goodness of fit test simulates \code{sample.size}
+individuals from the hypothesised matrix of each matrix, and \code{sample.size} has no meaning for a
+posterior draw, which is not an estimate from a finite sample of individuals. The corrected gamma
+regression is done separately in each draw. Covariance matrices are not converted, as for a single matrix.
 }
 \note{
 Hypothesis can be named as column names, and these will be used to make labels in the 
@@ -94,6 +115,10 @@ hypothetical.modules = cbind(modules, matrix(sample(c(1, 0), 4*15, replace=TRUE)
 colnames(hypothetical.modules) <- letters[1:7]
  
 MINT(mod.cor, hypothetical.modules)
+
+# A posterior sample (traits x traits x draws) gives the posterior of the ranking
+sample.cor <- array(replicate(5, mod.cor), c(15, 15, 5))
+MINT(sample.cor, hypothetical.modules)$best_summary
 
 random_var = runif(15, 1, 10)
 mod.data = matrix(rnorm(100*15), 100) \%*\% chol(sqrt(outer(random_var, random_var)) * mod.cor)
