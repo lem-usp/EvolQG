@@ -13,11 +13,13 @@ EigenTensorDecomposition(matrices, return.projection = TRUE, ...)
 \method{EigenTensorDecomposition}{default}(matrices, return.projection = TRUE, ...)
 }
 \arguments{
-\item{matrices}{k x k x m array of m covariance matrices with k traits;}
+\item{matrices}{k x k x m array of m covariance matrices with k traits, a list of
+m matrices, an \code{mcmc_sample}, or a list of posterior samples (see Details);}
 
 \item{return.projection}{Should we project covariance matrices into estimated eigentensors? Defaults to TRUE}
 
-\item{...}{additional arguments for methods}
+\item{...}{additional arguments for methods, passed to \code{\link{MeanMatrix}}. For a list of
+posterior samples, \code{parallel = TRUE} runs the draws in parallel (a foreach backend must be registered).}
 }
 \value{
 List with the following components:
@@ -32,6 +34,10 @@ values vector of ordered eigenvalues associated with eigentensors;
 matrices array of eigentensor in matrix form;
 
 projection matrix of unstandardized projected covariance matrices over eigentensors.
+
+For a list of posterior samples, a list with \code{draws}, a list with one decomposition
+(the list above) per draw, and \code{values}, the draws x tensors matrix of their eigenvalues
+(\code{NULL} if the number of tensors differs between draws).
 }
 \description{
 This function performs eigentensor decomposition on a set of covariance matrices.
@@ -50,6 +56,21 @@ uncorrelated PCA-like scores (they have mean zero, since the mean is the Karcher
 \code{\link{ProjectMatrix}} and \code{\link{RevertMatrix}} move between matrices and scores in
 this same space. (Versions before 1.0 built Sigma from the raw matrix elements, but projected
 log-centered matrices, so values, tensors and scores did not correspond to each other.)
+
+\strong{Posterior samples.} A k x k x m array is the layout of a posterior sample from
+stanimal, and it always meant m matrices to decompose together. That is unchanged: a single
+sample, such as \code{stanimal::fit_draws(fit)$G}, gives one decomposition of its draws, a
+legitimate way to describe the variation of one posterior. An \code{mcmc_sample} (draws first) is
+treated the same way, as its draws.
+
+To compare populations, pass a named list with one sample per population (arrays or
+\code{mcmc_sample} objects, all with the same number of draws). Draw i of every population is
+decomposed together, so each draw gives a decomposition of the populations. The result is a list
+with \code{draws}, the decompositions in draw order, and \code{values}, the draws x tensors
+matrix of eigenvalues. Eigentensors have an arbitrary sign and can swap order between draws
+when eigenvalues are close, and they are not aligned across draws, so compare the eigenvalues,
+or sign-invariant quantities, not individual eigentensors. Each decomposition equals the one
+obtained by calling the function on the list of that draw's matrices. No random numbers are used.
 }
 \examples{
 data(dentus)
@@ -68,6 +89,13 @@ plot(dentus.etd $ projection [, 1:2], pch = 20,
 text(dentus.etd $ projection [, 1:2],
      labels = rownames (dentus.etd $ projection), pos = 2)
 par(oldpar)  
+
+# a posterior sample for each of three populations: one decomposition per draw
+k <- 4; n <- 10
+draws <- function() array(replicate(n, RandomMatrix(k, 1, 1, 5)), c(k, k, n))
+post <- list(popA = draws(), popB = draws(), popC = draws())
+etd.post <- EigenTensorDecomposition(post)
+dim(etd.post$values)
 
 \donttest{
 # we can also deal with posterior samples of covariance matrices using plyr

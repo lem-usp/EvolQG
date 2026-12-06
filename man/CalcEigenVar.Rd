@@ -13,7 +13,13 @@ CalcEigenVar(
 )
 }
 \arguments{
-\item{matrix}{Covariance/correlation matrix}
+\item{matrix}{Covariance/correlation matrix, or a posterior sample of them: a
+traits x traits x draws array (as from \code{stanimal::fit_draws()}) or an \code{mcmc_sample}.
+A sample returns a numeric vector with one value per draw, computed with the same
+\code{sd}, \code{rel} and \code{keep.positive}. The sample size correction (\code{sample})
+is an error for a posterior sample: it removes the eigenvalue variance expected from
+sampling error in a matrix estimated from data, and the draws of a posterior already
+carry that uncertainty.}
 
 \item{sd}{Logical. Default is FALSE. If TRUE, estimates eigenvalue standard 
 deviation. If FALSE, estimate the eigenvalue variance.}
@@ -88,6 +94,9 @@ CalcEigenVar(sample_cov.matrix)
 # and with the integration measured corrected for sampling error
 CalcEigenVar(sample_cov.matrix,sample=10)
 
+# a posterior sample, one value per draw
+G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+CalcEigenVar(G)
 }
 \references{
 Machado, Fabio A., Alex Hubbe, Diogo Melo, Arthur Porto, and 

@@ -7,7 +7,8 @@
 KrzSubspace(cov.matrices, k = NULL)
 }
 \arguments{
-\item{cov.matrices}{list of covariance matrices}
+\item{cov.matrices}{list of covariance matrices, or a list of posterior samples of
+covariance matrices, one sample per population (see Details).}
 
 \item{k}{number of dimensions to be retained in calculating the subspace.
 Must be between 1 and the number of traits. Default is \code{max(1, round(p/2 - 1))}, where p is the number of traits.}
@@ -24,6 +25,35 @@ k_angles data frame with the angles (in degrees) between each population subspac
 \description{
 Calculates the subspace most similar across a set of covariance matrices.
 }
+\details{
+\strong{Posterior samples.} \code{cov.matrices} can be a named list of
+posterior samples, one per population, all with the same number of draws:
+traits x traits x draws arrays as returned by \code{stanimal::fit_draws(fit)$G}, or
+\code{mcmc_sample} objects (draws x traits x traits), or a mix of both layouts.
+Draw i of every population is compared together, so the analysis is done once per
+draw and the result is a posterior. The result is a list with
+\itemize{
+  \item \code{H}: the sample of H matrices, in the layout of the first population's sample.
+  \item \code{k_eVals_H}: draws x k matrix with the eigenvalues of H, the posterior of the
+  eigenvalues, one column (\code{e1}, \code{e2}, ...) per dimension.
+  \item \code{k_eVec_H}: p x k x draws array with the eigenvectors of H. Eigenvectors have an
+  arbitrary sign and can change order between draws, so they are not aligned. Summarise them with
+  sign-invariant quantities such as \code{k_angles} or \code{H_val}.
+  \item \code{k_angles}: draws x populations x k array of angles in degrees.
+  \item \code{avgH}: the mean of the H matrices over draws.
+  \item \code{H_val}: draws x p matrix with the variance of each draw's H along the
+  eigenvectors of \code{avgH}, the quantity of Aguirre et al. 2014 for credible intervals
+  on the shared directions. It is the same as the \code{observed} element of
+  \code{\link{KrzSubspaceBootstrap}}.
+}
+Each draw gives exactly what \code{KrzSubspace} gives for that draw's list of matrices.
+No random numbers are used.
+
+To plot the posterior with \code{\link{KrzSubspaceDataFrame}} and \code{\link{PlotKrzSubspace}},
+which expect a list with \code{observed} and \code{random} matrices, use
+\code{list(observed = res$H_val, random = null)}, where \code{null} is the \code{random}
+element of a \code{KrzSubspaceBootstrap} run or any draws x p matrix of null values.
+}
 \note{
 can be used to implement the Bayesian comparison from Aguirre et al. 2014
 }
@@ -31,6 +61,13 @@ can be used to implement the Bayesian comparison from Aguirre et al. 2014
 data(dentus)
 dentus.matrices = dlply(dentus, .(species), function(x) cov(x[-5]))
 KrzSubspace(dentus.matrices, k = 2)
+
+# a posterior sample of covariance matrices for each of three populations
+k <- 4; n <- 20
+draws <- function() array(replicate(n, RandomMatrix(k, 1, 1, 5)), c(k, k, n))
+post <- list(popA = draws(), popB = draws(), popC = draws())
+krz <- KrzSubspace(post, k = 2)
+apply(krz$k_eVals_H, 2, quantile, c(0.025, 0.975))
 
 \dontrun{
 # The method in Aguirre et al. 2014 can de implemented using this function as follows:

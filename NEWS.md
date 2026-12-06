@@ -1,3 +1,96 @@
+# evolqg 1.1-0
+
+Every function that takes a covariance or correlation matrix now also takes a
+posterior sample of that matrix and works on it draw by draw.
+
+## Posterior samples
+
+* **What a sample is.** A traits x traits x draws array, which is what
+  `stanimal::fit_draws(fit)$G` (and `$E`, `$P`, `$corrG`, ...) returns, or an
+  `mcmc_sample` from `BayesianCalculateMatrix()`. Both give the same results.
+  No conversion is needed: `CalcEigenVar(d$G)`, `KrzCor(d$G, d$E)`,
+  `RemoveSize(d$G)`.
+* **What comes back.** A statistic that is one number for a matrix is a vector
+  with one value per draw. A named vector becomes a draws x statistics matrix.
+  A function that returns a matrix returns a sample in the layout of its input.
+  Functions with richer results return a list of stacked pieces, described in
+  each help page.
+* **Whole fits are refused.** A `fit_draws` object, a Stan fit, or a list of
+  them is an error that says which element to pass (`$G`, `$P`, ...).
+* **Two samples are paired draw by draw** and need the same number of draws. A
+  single matrix is compared with every draw of a sample.
+* **Several populations.** `KrzSubspace()`, `RSProjection()`,
+  `EigenTensorDecomposition()`, `PhyloW()`, `PhyloCompare()`, `TreeDriftTest()`
+  and the list methods of the comparison functions take a list with one sample
+  per population.
+* **Random vectors are shared across draws** in `MeanMatrixStatistics()`,
+  `Evolvability()` and the related statistics, `SRD()`, `OverlapDist()` and
+  `MatrixCompare()`, so differences between draws reflect the matrices.
+  `RandomSkewers()` for two samples keeps one set of vectors per draw unless
+  `shared.vectors = TRUE`.
+* **Functions covered:** `CalcEigenVar`, `CalcICV`, `CalcR2`, `Pc1Percent`,
+  `MeanMatrixStatistics`, `Autonomy`, `ConditionalEvolvability`, `Constraints`,
+  `Evolvability`, `Flexibility`, `Respondability`, `RemoveSize`, `MeanMatrix`,
+  `RelativeEigenanalysis`, `MatrixCompare`, `PrintMatrix`, `KrzCor`,
+  `MantelCor`, `MatrixCor`, `PCAsimilarity`, `RandomSkewers`, `KrzProjection`,
+  `MatrixDistance`, `RiemannDist`, `OverlapDist`, `DeltaZCorr`, `SRD`,
+  `CalcAVG`, `MantelModTest`, `TestModularity`, `MINT`, `KrzSubspace`,
+  `EigenTensorDecomposition`, `ProjectMatrix`, `RevertMatrix`, `RSProjection`,
+  `DriftTest`, `TreeDriftTest`, `MultivDriftTest`, `MultiMahalanobis`,
+  `PCScoreCorrelation`, `PhyloW` and `PhyloCompare`.
+
+## Comparisons of two samples carry a baseline
+
+* Two draws of the same posterior are not identical, so the similarity between
+  two samples is below 1, and a distance above 0, even when they estimate the
+  same matrix. `KrzCor()`, `PCAsimilarity()`, `MatrixCor()`, `MantelCor()`,
+  `RandomSkewers()`, `KrzProjection()`, `RiemannDist()`, `OverlapDist()` and
+  `MatrixDistance()` therefore also compare each sample with its own draws in
+  another order, and return a `posterior_comparison`: the numeric vector of
+  between-sample values with this baseline attached. Printing it shows the
+  between-sample values, the two baselines and their difference. See
+  `?posterior_comparison`.
+* `baseline = FALSE` skips the baseline and returns a plain numeric vector.
+* For a list of samples the baseline of each sample is on the diagonal of
+  every comparison matrix. `MatrixCompare()` returns it in the columns
+  `within.x` and `within.y`.
+
+## What is not done for a sample
+
+* `ExtendMatrix()` and the `sample` argument of `CalcEigenVar()` are errors for
+  a posterior sample. Both correct the sampling error of a matrix estimated
+  from data, and the draws of a posterior already carry that uncertainty.
+* No permutation tests by default. `MantelCor()` returns the matrix correlation
+  of every draw. `MantelModTest()` and `TestModularity()` return the
+  correlation and the AVG statistics of every draw, and run permutations only
+  if `permutations` is given. `MatrixCompare()` returns the four correlations
+  without probabilities. `MINT(significance = TRUE)` is an error.
+* Eigenvectors, eigentensors and principal component scores are not aligned
+  across draws. Their sign and order can change from one draw to the next.
+* A test done within one draw (`drift_rejected` in `DriftTest()`, the p-values
+  of `PCScoreCorrelation()`, the probability of `RandomSkewers()` for a sample
+  against a matrix) is not a posterior probability.
+
+## Changes to existing behaviour
+
+* `KrzCor()`, `PCAsimilarity()`, `MatrixCor()`, `MantelCor()` and
+  `RandomSkewers()` with two `mcmc_sample` objects return a
+  `posterior_comparison` instead of a plain numeric vector. The values are the
+  same. Use `baseline = FALSE` or `as.numeric()` for the plain vector.
+* `MantelModTest()` and `TestModularity()`: the default of `permutations` is
+  now `NULL`, which means 1000 for a single matrix, as before, and 0 for a
+  posterior sample.
+* `RevertMatrix()` with a matrix of scores with several rows returns one matrix
+  per row, as a traits x traits x draws array. Before, the matrix was read as
+  one long vector of scores, with a warning.
+* `RSProjection()` and `PlotRSprojection()` failed for an array without
+  population names. The populations are now named 1, 2, ...
+* New arguments, which do not change results when left at their defaults:
+  `skewers` and `parallel` in `SRD()`, `z` in `OverlapDist()`, `parallel` in
+  `KrzProjection()`, `shared.vectors` in `RandomSkewers()` for samples.
+* Results for a single matrix, a list of matrices, and an `mcmc_sample`
+  against a single matrix are the same as in 1.0-0 (checked with fixed seeds).
+
 # evolqg 1.0-0
 
 This release fixes a long list of bugs found in a review of the whole package,

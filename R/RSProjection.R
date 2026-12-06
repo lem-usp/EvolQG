@@ -4,6 +4,9 @@
 #' directions of the morphospace in which these matrices differ in their amount of genetic variance.
 #'
 #' @param cov.matrix.array Array with dimensions traits x traits x populations x MCMCsamples. At least two populations are needed.
+#' It can also be a named list with one posterior sample per population (traits x traits x draws
+#' arrays such as \code{stanimal::fit_draws(fit)$G}, or \code{mcmc_sample} objects), all with the
+#' same number of draws. The list is assembled into the 4-d array, with the names as population names.
 #' @param p significance threshold for comparison of variation in each random direction
 #' @param num.vectors number of random vectors
 #' @param rs_proj output from RSProjection
@@ -11,6 +14,9 @@
 #' @return projection of all matrices in all random vectors
 #' @return set of random vectors and confidence intervals for the projections
 #' @return eigen decomposition of the random vectors in directions with significant differences of variations
+#' @details The random vectors are drawn once and shared by all matrices and all posterior draws, so
+#' differences between draws and populations come from the matrices. For the plot, the
+#' eigenvectors in \code{rs_proj} are shared in the same way.
 #' @export
 #' @references Aguirre, J. D., E. Hine, K. McGuigan, and M. W. Blows. "Comparing G: multivariate analysis of genetic variation in multiple populations." Heredity 112, no. 1 (2014): 21-29.
 #' @examples
@@ -19,12 +25,18 @@
 #' cov.matrices = dlply(dentus, .(species), function(x) lm(as.matrix(x[,1:4])~1)) |>
 #'                laply(function(x) BayesianCalculateMatrix(x, samples = 50)$Ps)
 #' cov.matrices = aperm(cov.matrices, c(3, 4, 1, 2))
+#' # the same with a list of samples, one per population
+#' k <- 4; n <- 20
+#' draws <- function() array(replicate(n, RandomMatrix(k, 1, 1, 5)), c(k, k, n))
+#' post <- list(popA = draws(), popB = draws())
+#' rs_post = RSProjection(post, p = 0.8, num.vectors = 100)
 #' \donttest{
 #' rs_proj = RSProjection(cov.matrices, p = 0.8)
 #' PlotRSprojection(rs_proj, cov.matrices, ncols = 5)
 #' }
 #'
 RSProjection <- function(cov.matrix.array, p = 0.95, num.vectors = 1000){
+  cov.matrix.array <- .rs_population_names(.rs_array(cov.matrix.array))
   if (dim(cov.matrix.array)[[1]] != dim(cov.matrix.array)[[2]]){
     stop("Covariance matrix array must be of order n x n x m x MCMCsamplele")
   }
@@ -85,6 +97,7 @@ RSProjection <- function(cov.matrix.array, p = 0.95, num.vectors = 1000){
 #' @rdname RSProjection
 #' @importFrom ggplot2 theme ylab element_text facet_wrap geom_point geom_errorbar .data
 PlotRSprojection <- function (rs_proj, cov.matrix.array, p = 0.95, ncols = 5){
+  cov.matrix.array <- .rs_population_names(.rs_array(cov.matrix.array))
 
   n <- dim(cov.matrix.array)[[1]]
   if (!is.list(rs_proj$eig.R))
@@ -113,4 +126,37 @@ PlotRSprojection <- function (rs_proj, cov.matrix.array, p = 0.95, ncols = 5){
     theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
     ylab('Genetic Variance') + facet_wrap(~ trait, ncol = ncols, scales = "free_y")
   return(plot)
+}
+
+# A list of posterior samples (one per population) becomes the traits x traits x
+# populations x draws array; anything else is returned untouched.
+.rs_array <- function(x) {
+  .check_not_fit(x, "cov.matrix.array")
+  if (.is_sample(x))
+    stop("`cov.matrix.array` is a single sample of matrices. At least two populations are needed: ",
+         "pass a list with one sample per population, e.g. list(popA = G_A, popB = G_B).",
+         call. = FALSE)
+  if (!is.list(x) || !any(vapply(x, .is_sample, logical(1)))) return(x)
+  if (!.is_sample_list(x))
+    stop("`cov.matrix.array` mixes samples and single matrices: every element must be a sample ",
+         "of matrices with the same number of draws.", call. = FALSE)
+  by.draw <- .sample_list_by_draw(x)
+  first <- by.draw[[1]][[1]]
+  k <- nrow(first)
+  array(unlist(by.draw, use.names = FALSE), c(k, k, length(x), length(by.draw)),
+        dimnames = list(rownames(first), colnames(first), names(x), NULL))
+}
+
+# Populations without names are named "1", "2", ... (an array without
+# population names used to be an error).
+.rs_population_names <- function(x) {
+  d <- dim(x)
+  if (length(d) != 4L) return(x)
+  dn <- dimnames(x)
+  if (is.null(dn)) dn <- vector("list", 4L)
+  if (is.null(dn[[3]])) {
+    dn[[3]] <- as.character(seq_len(d[3]))
+    dimnames(x) <- dn
+  }
+  x
 }

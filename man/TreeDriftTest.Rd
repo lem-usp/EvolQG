@@ -17,7 +17,9 @@ TreeDriftTest(
 
 \item{mean.list}{list of tip node means. Names must match tip node labels.}
 
-\item{cov.matrix.list}{list of tip node covariance matrices. Names must match tip node labels.}
+\item{cov.matrix.list}{list of tip node covariance matrices. Names must match tip node labels. It can also be a list of
+posterior samples of the tip matrices, one per tip, all with the same number of draws and layout (traits x traits x draws
+arrays or \code{mcmc_sample} objects). The ancestral matrices are then computed per draw with \code{\link{PhyloW}}.}
 
 \item{sample.sizes}{vector of tip nodes sample sizes}
 
@@ -25,6 +27,9 @@ TreeDriftTest(
 }
 \value{
 A list of regression drift tests performed in nodes with at least 4 descendant tips, named by node label (or node number when the tree has no usable node labels).
+For a list of posterior samples each element is the posterior result of \code{\link{DriftTest}} for that node
+(\code{coefficients}, \code{drift_rejected}, \code{results}, \code{n_failed}), with no plots (\code{plot} is ignored).
+Warnings from all nodes and draws are collapsed into one.
 }
 \description{
 Performs a regression drift test along a phylogeny using DriftTest function.

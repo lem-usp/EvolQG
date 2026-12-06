@@ -7,7 +7,9 @@
 CalcR2(c.matrix)
 }
 \arguments{
-\item{c.matrix}{Covariance or correlation matrix.}
+\item{c.matrix}{Covariance or correlation matrix, or a posterior sample of them (a
+traits x traits x draws array or an \code{mcmc_sample}). A sample returns a numeric
+vector with one value per draw and the deprecation warning is given once.}
 }
 \value{
 Mean squared value of off diagonal elements of correlation matrix
@@ -25,6 +27,10 @@ cov.matrix <- RandomMatrix(10, 1, 1, 10)
 # CalcR2 converts covariance matrices to correlation matrices internally
 CalcR2(cov.matrix)
 CalcR2(cov2cor(cov.matrix))
+
+# a posterior sample, one value per draw
+G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+CalcR2(G)
 }
 \references{
 Porto, Arthur, Felipe B. de Oliveira, Leila T. Shirai, Valderes de Conto, and Gabriel Marroig. 2009. "The Evolution of Modularity in the Mammalian Skull I: Morphological Integration Patterns and Magnitudes." Evolutionary Biology 36 (1): 118-35. doi:10.1007/s11692-008-9038-3.

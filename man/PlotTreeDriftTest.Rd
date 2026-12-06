@@ -7,7 +7,8 @@
 PlotTreeDriftTest(test.list, tree, ...)
 }
 \arguments{
-\item{test.list}{Output from TreeDriftTest}
+\item{test.list}{Output from TreeDriftTest. For a run on posterior samples, the thermometer of each node shows
+the proportion of draws that reject drift.}
 
 \item{tree}{phylogenetic tree}
 

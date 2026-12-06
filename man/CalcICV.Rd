@@ -7,7 +7,10 @@
 CalcICV(cov.matrix)
 }
 \arguments{
-\item{cov.matrix}{Covariance matrix.}
+\item{cov.matrix}{Covariance matrix, or a posterior sample of covariance matrices (a
+traits x traits x draws array or an \code{mcmc_sample}). A sample returns a numeric
+vector with one ICV per draw, and the deprecation warning (and any warning about
+correlation matrices) is given once, not once per draw.}
 }
 \value{
 coefficient of variation of the eigenvalues of a covariance matrix
@@ -22,6 +25,10 @@ Warning: CalcEigenVar is strongly preferred and should probably be used in place
 \examples{
 cov.matrix <- RandomMatrix(10, 1, 1, 10)
 CalcICV(cov.matrix)
+
+# a posterior sample, one value per draw
+G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+CalcICV(G)
 }
 \references{
 Shirai, Leila T, and Gabriel Marroig. 2010. "Skull Modularity in Neotropical Marsupials and Monkeys: Size Variation and Evolutionary Constraint and Flexibility." Journal of Experimental Zoology Part B: Molecular and Developmental Evolution 314 B (8): 663-83. doi:10.1002/jez.b.21367.

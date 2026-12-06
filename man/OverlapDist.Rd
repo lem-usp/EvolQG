@@ -4,7 +4,7 @@
 \alias{OverlapDist}
 \title{Distribution overlap distance}
 \usage{
-OverlapDist(cov.x, cov.y, iterations = 10000)
+OverlapDist(cov.x, cov.y, iterations = 10000, z = NULL, baseline = TRUE)
 }
 \arguments{
 \item{cov.x}{covariance or correlation matrix}
@@ -12,15 +12,37 @@ OverlapDist(cov.x, cov.y, iterations = 10000)
 \item{cov.y}{covariance or correlation matrix}
 
 \item{iterations}{number of drows}
+
+\item{z}{optional iterations x traits matrix of standard normal draws used in place of fresh
+random draws. For posterior samples one such matrix is drawn once and shared by all draws,
+so that differences between draws come from the matrices and the computation is faster.}
+
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same comparison is also done within each sample, every draw against another draw of its own
+sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+a plain numeric vector is returned.}
 }
 \value{
-Overlap distance between cov.x and cov.y
+Overlap distance between cov.x and cov.y. If either argument is a posterior sample
+(a traits x traits x draws array or an \code{mcmc_sample}), a numeric vector with one distance
+per draw, using the same random vectors for every draw. Two samples are paired draw by draw.
 }
 \description{
 Calculates the overlap between two normal distributions, 
 defined as the probability that a draw from one distribution 
 comes from the other
 }
+\section{Reading the posterior of a distance}{
+
+Each draw of a posterior carries estimation error, so the distance between two draws is larger than
+the distance between the matrices they estimate. Two samples from the same posterior do not give 0.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline.
+}
+
 \references{
 Ovaskainen, O. (2008). A Bayesian framework for comparative quantitative genetics. Proceedings of the Royal Society B, 669-678. doi:10.1098/rspb.2007.0949
 }

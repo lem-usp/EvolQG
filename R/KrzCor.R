@@ -14,14 +14,50 @@
 #' @param repeat.vector Vector of repeatabilities for correlation correction.
 #' @param parallel if TRUE and a list is passed, computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.
 #' @param ... additional arguments passed to other methods
+#' @details
+#' \strong{Posterior samples.} \code{cov.x} and \code{cov.y} can also be a
+#' posterior sample of covariance matrices: an \code{mcmc_sample} (draws x traits
+#' x traits, from \code{\link{BayesianCalculateMatrix}}) or a numeric traits x
+#' traits x draws array, as returned by \code{stanimal::fit_draws(fit)$G}. Both
+#' layouts give the same numbers, and they can be mixed. Two samples are compared
+#' draw by draw and must have the same number of draws. A sample and a single
+#' matrix (in either order, the comparison is symmetric) compare every draw with
+#' the matrix. A plain list of samples (one per population, same number of draws)
+#' is compared draw by draw with the list method. Passing a whole fit
+#' (\code{fit_draws(fit)} instead of \code{fit_draws(fit)$G}) is an error.
 #' @return If cov.x and cov.y are passed, returns Krzanowski correlation
 #'
 #' If cov.x is a list and cov.y is passed, same as above, but for all matrices in cov.x.
+#'
+#' If cov.x and cov.y are samples, a numeric vector with one correlation per draw,
+#' of class \code{\link{posterior_comparison}}.
+#' If one is a sample and the other a single matrix, a data frame with one row per
+#' draw (a \code{.id} column and the correlation).
+#' If cov.x is a list of m samples and cov.y is NULL, an m x m x draws array
+#' whose slice i is the matrix the list method returns for draw i (comparisons
+#' in the lower triangle, zeros above it, and on the diagonal the baseline, or the
+#' repeatabilities if repeat.vector is given), with the names of the list as dimnames.
+#' If cov.y is a matrix or a sample, a draws x m matrix of the correlation of
+#' each population with cov.y (draw i with draw i of a sample), columns named
+#' after the list.
 #'
 #' If only a list is passed to cov.x, a matrix of Krzanowski correlation
 #' values.
 #' If repeat.vector is passed, comparison matrix is corrected above
 #' diagonal and repeatabilities returned in diagonal.
+#' @param baseline Only used when both arguments are posterior samples. If TRUE (the default) the
+#' same comparison is also done within each sample, every draw against another draw of its own
+#' sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+#' a plain numeric vector is returned. For a list of samples the baseline of each sample fills the diagonal of every
+#' comparison matrix, unless \code{repeat.vector} is given.
+#' @section Reading the posterior of a comparison:
+#' Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+#' the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+#' For two samples the result therefore includes a baseline: the same comparison within each sample,
+#' every draw against another draw of its own sample, which shows the values expected when the two
+#' matrices are the same. Printing the result shows the between-sample values, the two baselines and
+#' their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+#' has no baseline.
 #' @export
 #' @rdname KrzCor
 #' @references Krzanowski, W. J. (1979). Between-Groups Comparison of Principal
@@ -50,6 +86,12 @@
 #' registerDoParallel(cores = 2)
 #' KrzCor(list(c1, c2, c3), parallel = TRUE)
 #' }
+#'
+#' # posterior samples: traits x traits x draws arrays, like stanimal::fit_draws(fit)$G
+#' G1 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+#' G2 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+#' KrzCor(G1, G2)                        # one value per draw
+#' KrzCor(list(pop1 = G1, pop2 = G2))    # 2 x 2 x 5 array
 #' @keywords matrixcomparison
 #' @keywords matrixcorrelation
 #' @keywords Krzanowski
@@ -59,6 +101,11 @@ KrzCor <- function (cov.x, cov.y, ...) UseMethod("KrzCor")
 #' @method KrzCor default
 #' @export
 KrzCor.default <- function (cov.x, cov.y, ret.dim = NULL, ...) {
+  if (missing(cov.y)) cov.y <- NULL
+  .check_not_fit(cov.x, "cov.x")
+  .check_not_fit(cov.y, "cov.y")
+  if (.is_sample(cov.x) || .is_sample(cov.y))
+    return(.sample_compare(KrzCor, cov.x, cov.y, ret.dim = ret.dim, ...))
   if (is.null(ret.dim))
     ret.dim <- .default_ret_dim(nrow(cov.x))
   eVec.x <- eigen(cov.x, symmetric = TRUE)$vectors[, seq_len(ret.dim), drop = FALSE]
@@ -87,7 +134,17 @@ KrzCor.default <- function (cov.x, cov.y, ret.dim = NULL, ...) {
 #' @export
 KrzCor.list <- function (cov.x, cov.y = NULL,
                          ret.dim = NULL, repeat.vector = NULL,
-                         parallel = FALSE, ...) {
+                         parallel = FALSE, baseline = TRUE, ...) {
+  .check_not_fit(cov.x, "cov.x")
+  .check_not_fit(cov.y, "cov.y")
+  if (.is_sample_list(cov.x)) {
+    # one list comparison per draw; the eigenvectors of every matrix of every draw are needed anyway
+    return(.sample_list_compare(cov.x, cov.y, parallel = parallel,
+                                within = if (isTRUE(baseline) && is.null(repeat.vector)) function(s)
+                                  KrzCor(s, .rotate_sample(s), ret.dim = ret.dim, baseline = FALSE),
+                                per.draw = function(m, y)
+                                  KrzCor.list(m, y, ret.dim = ret.dim, repeat.vector = repeat.vector)))
+  }
   krz <- function(x, y) c("krz" = .krz_from_vectors(x, y), NA)
   if (is.null (cov.y)) {
     # eigenvectors are computed once per matrix, not once per pair
@@ -108,8 +165,13 @@ KrzCor.list <- function (cov.x, cov.y = NULL,
 #' @rdname KrzCor
 #' @method KrzCor mcmc_sample
 #' @export
-KrzCor.mcmc_sample <- function (cov.x, cov.y, ret.dim = NULL, parallel = FALSE, ...)
+KrzCor.mcmc_sample <- function (cov.x, cov.y, ret.dim = NULL, parallel = FALSE, baseline = TRUE, ...)
 {
+  if (missing(cov.y) || is.null(cov.y))
+    stop("`cov.x` is a sample of matrices: supply `cov.y` (a matrix, or a sample with the same number of draws).",
+         call. = FALSE)
+  .check_not_fit(cov.y, "cov.y")
+  if (.is_sample(cov.y)) cov.y <- .as_mcmc_sample(cov.y, "cov.y")
   if (inherits(cov.y, "mcmc_sample")) {
     n <- dim(cov.x)[1]
     if(dim(cov.y)[1] != n) stop("samples must be of same size")
@@ -118,6 +180,9 @@ KrzCor.mcmc_sample <- function (cov.x, cov.y, ret.dim = NULL, parallel = FALSE, 
                                                          ret.dim = ret.dim)[["krz"]],
                           parallel = parallel)
     output <- as.numeric(unlist(output))
+    if (isTRUE(baseline))
+      output <- .with_baseline(output, cov.x, cov.y, function(a, b)
+        KrzCor(a, b, ret.dim = ret.dim, parallel = parallel, baseline = FALSE), "KrzCor")
   } else{
     output <- SingleComparisonMap(.mcmc_to_list(cov.x), cov.y,
                                   function(x, y) KrzCor(x, y, ret.dim),
