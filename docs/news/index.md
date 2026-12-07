@@ -531,7 +531,8 @@ roughly in half.
   [`CalcR2()`](https://diogro.github.io/evolqg/reference/CalcR2.md)
   itself stays deprecated.
 - [`PlotRarefaction()`](https://diogro.github.io/evolqg/reference/PlotRarefaction.md)
-  uses `aes(.data$...)` instead of the deprecated `aes_string()`.
+  uses `aes(.data$...)` instead of the deprecated
+  [`aes_string()`](https://ggplot2.tidyverse.org/reference/aes_.html).
 - [`Autonomy()`](https://diogro.github.io/evolqg/reference/MeanMatrixStatistics.md)
   and
   [`ConditionalEvolvability()`](https://diogro.github.io/evolqg/reference/MeanMatrixStatistics.md):
@@ -761,7 +762,8 @@ roughly in half.
 - numDeriv, expm (in these functions), coda and reshape2 are no longer
   used by `KrzSubspace*`, `RSProjection`, `PlotRSprojection`,
   `JacobianArray`, `Center2MeanJacobianFast`, `MultiMahalanobis`.
-- `aes_string()` replaced by `.data` in
+- [`aes_string()`](https://ggplot2.tidyverse.org/reference/aes_.html)
+  replaced by `.data` in
   [`PCScoreCorrelation()`](https://diogro.github.io/evolqg/reference/PCScoreCorrelation.md)
   and
   [`PlotRSprojection()`](https://diogro.github.io/evolqg/reference/RSProjection.md).

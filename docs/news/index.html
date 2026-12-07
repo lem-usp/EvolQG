@@ -219,7 +219,7 @@
 <code><a href="../reference/BootstrapRep.html">BootstrapRep()</a></code> gained <code>...</code>, passed to <code>ComparisonFunc</code> like <code><a href="../reference/MonteCarloRep.html">MonteCarloRep()</a></code>.</li>
 <li>Internal use of the deprecated <code><a href="../reference/CalcR2.html">CalcR2()</a></code> removed: <code><a href="../reference/BootstrapR2.html">BootstrapR2()</a></code>, <code><a href="../reference/MonteCarloR2.html">MonteCarloR2()</a></code> and <code><a href="../reference/CalcR2CvCorrected.html">CalcR2CvCorrected()</a></code> no longer emit one deprecation warning per iteration. <code><a href="../reference/CalcR2.html">CalcR2()</a></code> itself stays deprecated.</li>
 <li>
-<code><a href="../reference/PlotRarefaction.html">PlotRarefaction()</a></code> uses <code>aes(.data$...)</code> instead of the deprecated <code>aes_string()</code>.</li>
+<code><a href="../reference/PlotRarefaction.html">PlotRarefaction()</a></code> uses <code>aes(.data$...)</code> instead of the deprecated <code><a href="https://ggplot2.tidyverse.org/reference/aes_.html" class="external-link">aes_string()</a></code>.</li>
 <li>
 <code><a href="../reference/MeanMatrixStatistics.html">Autonomy()</a></code> and <code><a href="../reference/MeanMatrixStatistics.html">ConditionalEvolvability()</a></code>: when the matrix was not positive definite and the <code>nearPD</code> fallback was used, the Cholesky factor of the nearest matrix was used instead of the matrix itself, giving nonsense (even negative conditional evolvabilities). The nearest positive definite matrix is now used, and numerically singular matrices that pass <code><a href="https://rdrr.io/r/base/chol.html" class="external-link">chol()</a></code> are also sent through <code>nearPD</code>. A warning is still issued.</li>
 <li>
@@ -315,7 +315,7 @@
 <li>Morpho is now only suggested: <code><a href="../reference/LocalShapeVariables.html">LocalShapeVariables()</a></code> needs it only when both <code>gpa</code> and <code>cs</code> are NULL. <code>cSize</code> and <code>arrMean3</code> are computed in base R.</li>
 <li>numDeriv, expm (in these functions), coda and reshape2 are no longer used by <code>KrzSubspace*</code>, <code>RSProjection</code>, <code>PlotRSprojection</code>, <code>JacobianArray</code>, <code>Center2MeanJacobianFast</code>, <code>MultiMahalanobis</code>.</li>
 <li>
-<code>aes_string()</code> replaced by <code>.data</code> in <code><a href="../reference/PCScoreCorrelation.html">PCScoreCorrelation()</a></code> and <code><a href="../reference/RSProjection.html">PlotRSprojection()</a></code>.</li>
+<code><a href="https://ggplot2.tidyverse.org/reference/aes_.html" class="external-link">aes_string()</a></code> replaced by <code>.data</code> in <code><a href="../reference/PCScoreCorrelation.html">PCScoreCorrelation()</a></code> and <code><a href="../reference/RSProjection.html">PlotRSprojection()</a></code>.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="new-arguments-1-0-0">New arguments<a class="anchor" aria-label="anchor" href="#new-arguments-1-0-0"></a></h3>

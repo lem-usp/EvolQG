@@ -12,3 +12,5 @@
 ^_pkgdown\.yml$
 ^pkgdown$
 ^docs$
+^AGENTS\.md$
+^DEVELOPMENT\.md$
