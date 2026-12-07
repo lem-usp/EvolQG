@@ -1,7 +1,7 @@
 url: https://diogro.github.io/evolqg/
 
 # Shared site layout (same in stanimal, indri, grnland, evomod2, gensbm,
-# rgraphtool): build with `Rscript pkgdown/build_site.R`; the look is in
+# rgraphtool, evolqg): build with `Rscript pkgdown/build_site.R`; the look is in
 # pkgdown/extra.scss and only the accent colour below is per package. The home
 # page is the README.
 template:

@@ -1,8 +1,8 @@
 # Build the pkgdown site into the repository's docs/ (served by GitHub Pages).
 #
 # This file and pkgdown/extra.scss are shared, unchanged, by stanimal, indri,
-# grnland, evomod2, gensbm and rgraphtool. Edit one copy and copy it to the
-# others; per-package settings (accent colour, navbar groups, reference
+# grnland, evomod2, gensbm, rgraphtool and evolqg. Edit one copy and copy it to
+# the others; per-package settings (accent colour, navbar groups, reference
 # sections) live in _pkgdown.yml.
 #
 # The home page is the repository README, so the site and GitHub show the same
