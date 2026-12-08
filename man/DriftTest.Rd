@@ -4,12 +4,21 @@
 \alias{DriftTest}
 \title{Test drift hypothesis}
 \usage{
-DriftTest(means, cov.matrix, show.plot = TRUE, sample.sizes = NULL)
+DriftTest(
+  means,
+  cov.matrix,
+  show.plot = TRUE,
+  sample.sizes = NULL,
+  tol = NULL,
+  plot = TRUE
+)
 }
 \arguments{
 \item{means}{list or array of species means being compared. array must have means in the rows.}
 
-\item{cov.matrix}{ancestral covariance matrix for all populations}
+\item{cov.matrix}{ancestral covariance matrix for all populations. It can also be a posterior sample of the
+matrix, either a traits x traits x draws array (as in \code{stanimal::fit_draws(fit)$G}) or an \code{mcmc_sample}.
+See Details.}
 
 \item{show.plot}{Logical. If TRUE, plot of eigenvalues of ancestral matrix by between group variance is showed.}
 
@@ -17,9 +26,16 @@ DriftTest(means, cov.matrix, show.plot = TRUE, sample.sizes = NULL)
 order as \code{means}. If supplied, the expected sampling variance of the means along each eigenvector
 (eigenvalue times the average of 1/sample.sizes) is subtracted from the between group variances before
 the regression. See Details.}
+
+\item{tol}{Optional numeric. If supplied, axes whose ancestral matrix eigenvalue is below \code{tol} are dropped from
+the regression (their log values are set to NA). Eigenvalues close to zero have very large negative logs and
+become high-leverage points in the regression. Default is NULL, no axes are dropped.}
+
+\item{plot}{Logical. If FALSE the ggplot is not built and the \code{plot} element of the result is NULL, which is
+much faster (building the plot takes most of the time of the function). Default is TRUE.}
 }
 \value{
-list of results containing:
+For a single matrix, a list of results containing:
 
 regression: the linear regression between the log of the eigenvalues of the ancestral matrix and the log of the between group variance (projected on the eigenvectors of the ancestral matrix)
 
@@ -30,6 +46,12 @@ log.between_group_variance: log of the between group variance (projected on the 
 log.W_eVals: log of the ancestral matrix eigenvalues
 
 plot: plot of the regression using ggplot2
+
+For a posterior sample, a list with: \code{coefficients}, a draws x 4 matrix with columns
+\code{intercept}, \code{slope}, \code{slope_lower_95} and \code{slope_upper_95} (the regression slope and its 95\% confidence interval,
+one row per draw); \code{drift_rejected}, a logical vector with one element per draw (the 5\% test of a slope different from one);
+\code{results}, a list with the full single-matrix result of every draw (with \code{plot = NULL}, and \code{NULL} for a failed draw);
+and \code{n_failed}, the number of failed draws.
 }
 \description{
 Given a set of covariance matrices and means for terminals, test the hypothesis
@@ -37,6 +59,10 @@ that observed divergence is larger/smaller than expected by drift alone using a 
 the between-group variances on the within-group eigenvalues.
 }
 \details{
+Non-positive eigenvalues of \code{cov.matrix} (matrices that are not positive definite) have no
+logarithm; the corresponding axes are excluded from the regression and a warning is issued. Use \code{tol} to
+also exclude near-zero eigenvalues.
+
 Means estimated from samples carry sampling variance proportional to the within-group matrix
 (W/n), so when divergence among groups is small relative to W/n the between group variances are dominated
 by sampling error and the slope tends to one regardless of the process that produced the divergence. If
@@ -47,6 +73,16 @@ scaling between divergence and within-group variation, but it is also noisier, s
 not more powerful than the uncorrected test; it is most useful for estimating the slope and for checking
 whether divergence along each axis exceeds sampling error. When sample.sizes is NULL (default) the
 results are identical to previous versions.
+
+For a posterior sample of \code{cov.matrix} one regression is done per draw, against the same means. No plot
+is drawn or built for a sample (\code{show.plot} and \code{plot} are ignored). Warnings raised in the draws
+(dropped axes, non-positive eigenvalues) are collapsed into a single warning that gives their number. A draw
+that fails (for example fewer than 3 axes left after the correction for \code{sample.sizes}) gives \code{NA}
+for that draw and does not stop the others; one warning says how many draws failed. Only draws where the
+whole regression could be fitted are tested, so the proportion of draws rejecting drift is
+\code{mean(drift_rejected, na.rm = TRUE)}. That proportion is not a posterior probability of selection:
+\code{drift_rejected} is the 5\% test of the regression within one draw, and the uncertainty in the means
+is not part of the posterior. The posterior of the slope, in \code{coefficients}, is the quantity to summarise.
 }
 \note{
 If the regression coefficient is significantly different to one, the null hypothesis of drift is rejected.
@@ -57,6 +93,11 @@ If the regression coefficient is significantly different to one, the null hypoth
 means = array(rnorm(40*10), c(10, 40)) 
 cov.matrix = RandomMatrix(40, 1, 1, 10)
 DriftTest(means, cov.matrix)
+
+# a posterior sample of the matrix: one regression per draw
+k <- 6
+sample.W <- array(replicate(20, RandomMatrix(k, 1, 1, 10)), c(k, k, 20))
+DriftTest(array(rnorm(10*k), c(10, k)), sample.W)$coefficients[1:3, ]
 }
 \references{
 Marroig, G., and Cheverud, J. M. (2004). Did natural selection or genetic drift 

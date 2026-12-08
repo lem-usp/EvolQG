@@ -1,0 +1,119 @@
+url: https://diogro.github.io/evolqg/
+
+# Shared site layout (same in stanimal, indri, grnland, evomod2, gensbm,
+# rgraphtool, evolqg): build with `Rscript pkgdown/build_site.R`; the look is in
+# pkgdown/extra.scss and only the accent colour below is per package. The home
+# page is the README.
+template:
+  bootstrap: 5
+  light-switch: true
+  math-rendering: mathjax
+  bslib:
+    primary: "#8c2f39"
+
+home:
+  title: "evolqg: evolutionary quantitative genetics"
+  links:
+  - text: Guide for agents (AGENTS.md)
+    href: https://github.com/diogro/evolqg/blob/master/AGENTS.md
+  - text: Developer notes (DEVELOPMENT.md)
+    href: https://github.com/diogro/evolqg/blob/master/DEVELOPMENT.md
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github, lightswitch]
+
+reference:
+- title: Estimating matrices
+  contents:
+  - CalculateMatrix
+  - BayesianCalculateMatrix
+  - MeanMatrix
+  - ExtendMatrix
+  - RemoveSize
+- title: Comparing matrices
+  contents:
+  - MatrixCompare
+  - RandomSkewers
+  - MantelCor
+  - KrzCor
+  - KrzProjection
+  - PCAsimilarity
+  - SRD
+  - DeltaZCorr
+  - PCScoreCorrelation
+  - RSProjection
+  - MatrixDistance
+  - RiemannDist
+  - OverlapDist
+  - posterior_comparison
+- title: Common subspaces and eigentensors
+  contents:
+  - KrzSubspace
+  - KrzSubspaceBootstrap
+  - KrzSubspaceDataFrame
+  - PlotKrzSubspace
+  - EigenTensorDecomposition
+  - ProjectMatrix
+  - RevertMatrix
+  - RelativeEigenanalysis
+- title: Integration and modularity
+  contents:
+  - MeanMatrixStatistics
+  - CalcR2
+  - CalcR2CvCorrected
+  - CalcICV
+  - CalcEigenVar
+  - CalcAVG
+  - TestModularity
+  - MantelModTest
+  - MINT
+  - CreateHypotMatrix
+  - Partition2HypotMatrix
+- title: Repeatability and sampling error
+  contents:
+  - AlphaRep
+  - BootstrapRep
+  - MonteCarloRep
+  - CalcRepeatability
+  - BootstrapStat
+  - MonteCarloStat
+  - BootstrapR2
+  - MonteCarloR2
+  - Rarefaction
+  - RarefactionStat
+  - PlotRarefaction
+- title: Drift and phylogeny
+  contents:
+  - DriftTest
+  - MultivDriftTest
+  - TreeDriftTest
+  - PlotTreeDriftTest
+  - PhyloW
+  - PhyloCompare
+  - PhyloMantel
+- title: Local shape variables
+  contents:
+  - LocalShapeVariables
+  - JacobianArray
+  - Center2MeanJacobianFast
+  - Rotate2MidlineMatrix
+  - TPS
+- title: Random matrices and utilities
+  contents:
+  - RandomMatrix
+  - RandCorr
+  - Normalize
+  - MultiMahalanobis
+  - PrintMatrix
+  - ComparisonMap
+  - SingleComparisonMap
+- title: Data
+  contents:
+  - dentus
+  - dentus.tree
+  - ratones
+- title: Package
+  contents:
+  - evolqg

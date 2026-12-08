@@ -17,10 +17,11 @@ KrzCor(cov.x, cov.y, ...)
   ret.dim = NULL,
   repeat.vector = NULL,
   parallel = FALSE,
+  baseline = TRUE,
   ...
 )
 
-\method{KrzCor}{mcmc_sample}(cov.x, cov.y, ret.dim = NULL, parallel = FALSE, ...)
+\method{KrzCor}{mcmc_sample}(cov.x, cov.y, ret.dim = NULL, parallel = FALSE, baseline = TRUE, ...)
 }
 \arguments{
 \item{cov.x}{Single covariance matrix or list of covariance matrices.
@@ -35,16 +36,34 @@ Optional if cov.x is a list.}
 \item{...}{additional arguments passed to other methods}
 
 \item{ret.dim}{number of retained dimensions in the comparison,
-default for nxn matrix is n/2-1}
+default for nxn matrix is n/2-1 (rounded, and at least 1)}
 
 \item{repeat.vector}{Vector of repeatabilities for correlation correction.}
 
 \item{parallel}{if TRUE and a list is passed, computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
+
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same comparison is also done within each sample, every draw against another draw of its own
+sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+a plain numeric vector is returned. For a list of samples the baseline of each sample fills the diagonal of every
+comparison matrix, unless \code{repeat.vector} is given.}
 }
 \value{
 If cov.x and cov.y are passed, returns Krzanowski correlation
 
 If cov.x is a list and cov.y is passed, same as above, but for all matrices in cov.x.
+
+If cov.x and cov.y are samples, a numeric vector with one correlation per draw,
+of class \code{\link{posterior_comparison}}.
+If one is a sample and the other a single matrix, a data frame with one row per
+draw (a \code{.id} column and the correlation).
+If cov.x is a list of m samples and cov.y is NULL, an m x m x draws array
+whose slice i is the matrix the list method returns for draw i (comparisons
+in the lower triangle, zeros above it, and on the diagonal the baseline, or the
+repeatabilities if repeat.vector is given), with the names of the list as dimnames.
+If cov.y is a matrix or a sample, a draws x m matrix of the correlation of
+each population with cov.y (draw i with draw i of a sample), columns named
+after the list.
 
 If only a list is passed to cov.x, a matrix of Krzanowski correlation
 values.
@@ -54,6 +73,29 @@ diagonal and repeatabilities returned in diagonal.
 \description{
 Calculates covariance matrix correlation via Krzanowski Correlation
 }
+\details{
+\strong{Posterior samples.} \code{cov.x} and \code{cov.y} can also be a
+posterior sample of covariance matrices: an \code{mcmc_sample} (draws x traits
+x traits, from \code{\link{BayesianCalculateMatrix}}) or a numeric traits x
+traits x draws array, as returned by \code{stanimal::fit_draws(fit)$G}. Both
+layouts give the same numbers, and they can be mixed. Two samples are compared
+draw by draw and must have the same number of draws. A sample and a single
+matrix (in either order, the comparison is symmetric) compare every draw with
+the matrix. A plain list of samples (one per population, same number of draws)
+is compared draw by draw with the list method. Passing a whole fit
+(\code{fit_draws(fit)} instead of \code{fit_draws(fit)$G}) is an error.
+}
+\section{Reading the posterior of a comparison}{
+
+Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline.
+}
+
 \examples{
 c1 <- RandomMatrix(10, 1, 1, 10)
 c2 <- RandomMatrix(10, 1, 1, 10)
@@ -70,11 +112,17 @@ KrzCor(list(c1, c2, c3), c4)
 }
 
 \dontrun{
-#Multiple threads can be used with some foreach backend library, like doMC or doParallel
-library(doMC)
-registerDoMC(cores = 2)
+#Multiple threads can be used with some foreach backend library, like doParallel or doMC
+library(doParallel)
+registerDoParallel(cores = 2)
 KrzCor(list(c1, c2, c3), parallel = TRUE)
 }
+
+# posterior samples: traits x traits x draws arrays, like stanimal::fit_draws(fit)$G
+G1 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+G2 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+KrzCor(G1, G2)                        # one value per draw
+KrzCor(list(pop1 = G1, pop2 = G2))    # 2 x 2 x 5 array
 }
 \references{
 Krzanowski, W. J. (1979). Between-Groups Comparison of Principal

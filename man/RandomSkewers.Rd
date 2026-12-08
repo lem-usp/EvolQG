@@ -17,10 +17,19 @@ RandomSkewers(cov.x, cov.y, ...)
   num.vectors = 10000,
   repeat.vector = NULL,
   parallel = FALSE,
+  baseline = TRUE,
   ...
 )
 
-\method{RandomSkewers}{mcmc_sample}(cov.x, cov.y, num.vectors = 10000, parallel = FALSE, ...)
+\method{RandomSkewers}{mcmc_sample}(
+  cov.x,
+  cov.y,
+  num.vectors = 10000,
+  parallel = FALSE,
+  shared.vectors = FALSE,
+  baseline = TRUE,
+  ...
+)
 }
 \arguments{
 \item{cov.x}{Single covariance matrix or list of covariance matrices.
@@ -39,6 +48,19 @@ Optional if cov.x is a list.}
 \item{repeat.vector}{Vector of repeatabilities for correlation correction.}
 
 \item{parallel}{if TRUE computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
+
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same comparison is also done within each sample, every draw against another draw of its own
+sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+a plain numeric vector is returned. For a list of samples the baseline of each sample fills the diagonal of every
+comparison matrix, unless \code{repeat.vector} is given.}
+
+\item{shared.vectors}{Only used when \code{cov.x} is an \code{mcmc_sample} (or a
+stanimal array). If FALSE (default) every draw gets its own random vectors, as
+\code{RandomSkewers} on single matrices does. If TRUE one set of vectors is drawn
+and used for all draws, which is much faster and makes the differences between
+draws reflect the matrices only. It changes the random stream, so seeded results differ from
+the default.}
 }
 \value{
 If cov.x and cov.y are passed, returns average value
@@ -48,13 +70,57 @@ of response vectors correlation ('correlation_sd')
 If cov.x and cov.y are passed, same as above, but for all matrices in cov.x.
 
 If only a list is passed to cov.x, a matrix of RandomSkewers average
-values and probabilities of all comparisons.
+values and probabilities of all comparisons. All pairwise comparisons in a
+list share the same random vectors, which are drawn once per call.
 If repeat.vector is passed, comparison matrix is corrected above
 diagonal and repeatabilities returned in diagonal.
+
+For two samples, a numeric vector with the correlation of each draw (the
+probability and standard deviation are not returned). For a sample and a
+single matrix, a data frame with one row per draw (a \code{.id} column,
+correlation, probability and correlation_sd). That probability is the test of
+one draw against the null distribution of random vectors, not a posterior
+probability. For a list of m samples and no
+cov.y, an m x m x draws array of the correlations (comparisons in the lower
+triangle, repeatabilities on the diagonal if repeat.vector is given, list
+names as dimnames). The probabilities are dropped: they compare each pair
+with a null distribution and have no meaning as a posterior summary. For
+a list of samples and a matrix or sample cov.y, a draws x m matrix of
+correlations, columns named after the list.
 }
 \description{
 Calculates covariance matrix correlation via random skewers
 }
+\details{
+\strong{Posterior samples.} \code{cov.x} and \code{cov.y} can also be a
+posterior sample of covariance matrices: an \code{mcmc_sample} (draws x traits
+x traits) or a numeric traits x traits x draws array, as returned by
+\code{stanimal::fit_draws(fit)$G}. Both layouts give the same numbers and can
+be mixed. Two samples are compared draw by draw and must have the same number
+of draws. A sample and a single matrix (in either order) compare every draw
+with the matrix. Passing a whole fit instead of one of its matrix samples is
+an error.
+
+Random vectors: for one sample against another sample or a matrix, each draw
+calls \code{RandomSkewers} on a pair of matrices and so draws its own random
+vectors (default, \code{shared.vectors = FALSE}, this is how the method always
+behaved, and with 10000 vectors it takes about 8 ms per draw for 10 traits).
+Use \code{shared.vectors = TRUE} to draw them once. For a plain list of samples
+(one per population) one set of random vectors is drawn per call and shared by
+all draws and all populations, so differences between draws reflect only the
+matrices.
+}
+\section{Reading the posterior of a comparison}{
+
+Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline.
+}
+
 \examples{
 c1 <- RandomMatrix(10, 1, 1, 10)
 c2 <- RandomMatrix(10, 1, 1, 10)
@@ -62,6 +128,12 @@ c3 <- RandomMatrix(10, 1, 1, 10)
 RandomSkewers(c1, c2)
 
 RandomSkewers(list(c1, c2, c3))
+
+# posterior samples: traits x traits x draws arrays, like stanimal::fit_draws(fit)$G
+G1 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+G2 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+RandomSkewers(G1, G2, num.vectors = 100)
+RandomSkewers(list(pop1 = G1, pop2 = G2), num.vectors = 100)
 \donttest{
 reps <- unlist(lapply(list(c1, c2, c3), MonteCarloRep, sample.size = 10,
                                         RandomSkewers, num.vectors = 100,
@@ -72,9 +144,9 @@ c4 <- RandomMatrix(10)
 RandomSkewers(list(c1, c2, c3), c4)
 }
 \dontrun{
-#Multiple threads can be used with some foreach backend library, like doMC or doParallel
-library(doMC)
-registerDoMC(cores = 2)
+#Multiple threads can be used with some foreach backend library, like doParallel or doMC
+library(doParallel)
+registerDoParallel(cores = 2)
 RandomSkewers(list(c1, c2, c3), parallel = TRUE)
 }
 

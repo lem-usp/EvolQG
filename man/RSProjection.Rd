@@ -10,7 +10,10 @@ RSProjection(cov.matrix.array, p = 0.95, num.vectors = 1000)
 PlotRSprojection(rs_proj, cov.matrix.array, p = 0.95, ncols = 5)
 }
 \arguments{
-\item{cov.matrix.array}{Array with dimensions traits x traits x populations x MCMCsamples}
+\item{cov.matrix.array}{Array with dimensions traits x traits x populations x MCMCsamples. At least two populations are needed.
+It can also be a named list with one posterior sample per population (traits x traits x draws
+arrays such as \code{stanimal::fit_draws(fit)$G}, or \code{mcmc_sample} objects), all with the
+same number of draws. The list is assembled into the 4-d array, with the names as population names.}
 
 \item{p}{significance threshold for comparison of variation in each random direction}
 
@@ -31,15 +34,25 @@ eigen decomposition of the random vectors in directions with significant differe
 Uses Bayesian posterior samples of a set of covariance matrices to identify
 directions of the morphospace in which these matrices differ in their amount of genetic variance.
 }
+\details{
+The random vectors are drawn once and shared by all matrices and all posterior draws, so
+differences between draws and populations come from the matrices. For the plot, the
+eigenvectors in \code{rs_proj} are shared in the same way.
+}
 \examples{
 # small MCMCsample to reduce run time, acctual sample should be larger
 data(dentus)
 cov.matrices = dlply(dentus, .(species), function(x) lm(as.matrix(x[,1:4])~1)) |>
                laply(function(x) BayesianCalculateMatrix(x, samples = 50)$Ps)
 cov.matrices = aperm(cov.matrices, c(3, 4, 1, 2))
+# the same with a list of samples, one per population
+k <- 4; n <- 20
+draws <- function() array(replicate(n, RandomMatrix(k, 1, 1, 5)), c(k, k, n))
+post <- list(popA = draws(), popB = draws())
+rs_post = RSProjection(post, p = 0.8, num.vectors = 100)
 \donttest{
 rs_proj = RSProjection(cov.matrices, p = 0.8)
-PlotRSprojection(rs_proj, cov.matrices, ncol = 5)
+PlotRSprojection(rs_proj, cov.matrices, ncols = 5)
 }
 
 }

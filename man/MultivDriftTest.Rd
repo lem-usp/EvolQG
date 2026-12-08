@@ -18,7 +18,8 @@ MultivDriftTest(
 
 \item{population2}{data.frame with original measurements for the derived population}
 
-\item{G}{ancestral G matrix}
+\item{G}{ancestral G matrix. It can also be a posterior sample of the matrix, either a traits x traits x draws
+array (as in \code{stanimal::fit_draws(fit)$G}) or an \code{mcmc_sample}. See Details.}
 
 \item{Ne}{effective population size estimated for the populations}
 
@@ -37,6 +38,17 @@ them and the ancestral G-matrix. It calculates the magnitude of morphological
 divergence expected and compare it to the observed magnitude of morphological 
 change.
 }
+\details{
+For a posterior sample of \code{G}, the uncertainty in \code{G} is propagated through the simulation:
+each of the \code{iterations} replicates is simulated with its own draw of \code{G}, chosen at random from the
+sample (without repeats when there are at least as many draws as iterations, with repeats otherwise).
+The expected drift is then the distribution of the divergence integrated over the posterior of \code{G}, which
+is the null a Bayesian analysis wants, and the result has the same form (and cost) as for a single matrix.
+A per-draw result would need \code{iterations} replicates for each of thousands of draws and
+does not answer the question of how large the divergence is expected to be given what is known about \code{G}.
+The replicates share the random numbers with a single-matrix call: if every draw of the sample is the same matrix, the
+result is the same as the one for that matrix with the same seed.
+}
 \note{
 Each trait is estimated independently.
 }
@@ -47,6 +59,10 @@ A <- dentus[dentus$species== "A",-5]
 B <- dentus[dentus$species== "B",-5]
 G <- cov(A)
 MultivDriftTest(A, B, G, Ne = 1000, generations = 250)
+
+# a posterior sample of G: the null integrates over the draws
+G.sample <- array(replicate(20, RandomMatrix(4, 1, 1, 5)), c(4, 4, 20))
+MultivDriftTest(A, B, G.sample, Ne = 1000, generations = 250)
 }
 }
 \references{

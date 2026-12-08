@@ -11,9 +11,16 @@ PCAsimilarity(cov.x, cov.y, ...)
 
 \method{PCAsimilarity}{default}(cov.x, cov.y, ret.dim = NULL, ...)
 
-\method{PCAsimilarity}{list}(cov.x, cov.y = NULL, ..., repeat.vector = NULL, parallel = FALSE)
+\method{PCAsimilarity}{list}(
+  cov.x,
+  cov.y = NULL,
+  ...,
+  repeat.vector = NULL,
+  parallel = FALSE,
+  baseline = TRUE
+)
 
-\method{PCAsimilarity}{mcmc_sample}(cov.x, cov.y, ..., parallel = FALSE)
+\method{PCAsimilarity}{mcmc_sample}(cov.x, cov.y, ..., parallel = FALSE, baseline = TRUE)
 }
 \arguments{
 \item{cov.x}{Single covariance matrix or list of covariance matrices.
@@ -31,13 +38,50 @@ If cov.x is a list and cov.y is supplied, all matrices in cov.x are compared to 
 \item{repeat.vector}{Vector of repeatabilities for correlation correction.}
 
 \item{parallel}{if TRUE computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
+
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same comparison is also done within each sample, every draw against another draw of its own
+sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+a plain numeric vector is returned. For a list of samples the baseline of each sample fills the diagonal of every
+comparison matrix, unless \code{repeat.vector} is given.}
 }
 \value{
 Ratio of projected variance to total variance
+
+For two samples, a numeric vector with one value per draw, of class
+\code{\link{posterior_comparison}}. For a sample and
+a single matrix, a data frame with one row per draw. For a list of m samples
+and no cov.y, an m x m x draws array of the comparison matrices of the list
+method (comparisons in the lower triangle, repeatabilities on the diagonal
+if repeat.vector is given), with the list names as dimnames. For a list of
+samples and a matrix or sample cov.y, a draws x m matrix, columns named
+after the list.
 }
 \description{
 Compare matrices using PCA similarity factor
 }
+\details{
+\strong{Posterior samples.} \code{cov.x} and \code{cov.y} can also be a
+posterior sample of covariance matrices: an \code{mcmc_sample} (draws x traits
+x traits) or a numeric traits x traits x draws array, as returned by
+\code{stanimal::fit_draws(fit)$G}. Both layouts give the same numbers and can
+be mixed. Two samples are compared draw by draw and must have the same number
+of draws. A sample and a single matrix (in either order) compare every draw
+with the matrix. A plain list of samples (one per population) is compared draw
+by draw with the list method. Passing a whole fit instead of one of its
+matrix samples is an error.
+}
+\section{Reading the posterior of a comparison}{
+
+Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline.
+}
+
 \examples{
 c1 <- RandomMatrix(10)
 c2 <- RandomMatrix(10)
@@ -47,6 +91,12 @@ m.list <- RandomMatrix(10, 3)
 PCAsimilarity(m.list)
 
 PCAsimilarity(m.list, c1)
+
+# posterior samples: traits x traits x draws arrays, like stanimal::fit_draws(fit)$G
+G1 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+G2 <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+PCAsimilarity(G1, G2)
+PCAsimilarity(list(pop1 = G1, pop2 = G2))
 }
 \references{
 Singhal, A. and Seborg, D. E. (2005), Clustering multivariate time-series data. J. Chemometrics, 19: 427-438. doi: 10.1002/cem.945

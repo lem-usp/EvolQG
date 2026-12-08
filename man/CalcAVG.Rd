@@ -9,18 +9,30 @@ CalcAVG(cor.hypothesis, cor.matrix, MHI = TRUE, landmark.dim = NULL)
 \arguments{
 \item{cor.hypothesis}{Hypothetical correlation matrix, with 1s within-modules and 0s between modules}
 
-\item{cor.matrix}{Observed empirical correlation matrix.}
+\item{cor.matrix}{Observed empirical correlation matrix, or a posterior sample of correlation matrices: a
+traits x traits x draws array such as \code{stanimal::fit_draws(fit)$corrG}, or an \code{mcmc_sample}.
+The hypothesis is always a single matrix and is used for every draw.}
 
 \item{MHI}{Indicates if Modularity Hypothesis Index should be calculated instead of AVG Ratio.}
 
 \item{landmark.dim}{Used if within-landmark correlations are to be excluded in geometric morphometric data. Either 2 for 2d data or 3 for 3d data. Default is NULL for non geometric morphomotric data.}
 }
 \value{
-a named vector with the mean correlations and derived statistics
+a named vector with the mean correlations and derived statistics. For a posterior sample, a
+draws x statistics matrix with the same column names, one row per draw.
 }
 \description{
 Uses a binary correlation matrix as a mask to calculate average within- and between-module
 correlations. Also calculates the ratio between them and the Modularity Hypothesis Index.
+}
+\details{
+The Modularity Hypothesis Index (MHI) is defined here as
+\code{(AVG+ - AVG-)} divided by the standard deviation of the eigenvalues of
+\code{cor.matrix} (\code{CalcEigenVar(cor.matrix, sd = TRUE, rel = FALSE)}), that is,
+the difference between within- and between-module correlations scaled by the
+overall integration of the matrix. With \code{MHI = FALSE} the AVG Ratio
+\code{AVG+ / AVG-} is returned instead.
+A covariance matrix is not converted, here or in a sample: the means are taken over the entries as given.
 }
 \examples{
 # Module vectors
@@ -41,4 +53,8 @@ mod.cor = (mod.cor + t(mod.cor))/2 # correlation matrices should be symmetric
 
 CalcAVG(cor.hypot, mod.cor)
 CalcAVG(cor.hypot, mod.cor, MHI = TRUE)
+
+# A posterior sample (traits x traits x draws): one row per draw
+sample.cor <- array(replicate(5, mod.cor), c(15, 15, 5))
+CalcAVG(cor.hypot, sample.cor)
 }

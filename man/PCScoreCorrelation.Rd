@@ -14,23 +14,35 @@ PCScoreCorrelation(
 \arguments{
 \item{means}{list or array of species means being compared. array must have means in the rows.}
 
-\item{cov.matrix}{ancestral covariance matrix for all populations}
+\item{cov.matrix}{ancestral covariance matrix for all populations. It can also be a posterior sample of the matrix,
+either a traits x traits x draws array (as in \code{stanimal::fit_draws(fit)$G}) or an \code{mcmc_sample}.}
 
 \item{taxons}{names of taxons being compared. Must be in the same order of the means.}
 
-\item{show.plots}{Logical. If TRUE, plot of eigenvalues of ancestral matrix by between group variance is showed.}
+\item{show.plots}{Logical. If TRUE, scatterplots of the scores of each pair of principal components of the ancestral matrix are also returned. Ignored (with a warning) for a posterior sample: no plots are made per draw.}
 }
 \value{
 list of results containing:
 
 correlation matrix of principal component scores and p.values for each correlation. Lower triangle of output are correlations, and upper triangle are p.values.
 
-if show.plots is TRUE, also returns a list of plots of all projections of the nth PCs, where n is the number of taxons.
+if show.plots is TRUE, a list with the correlation matrix and a list of scatterplots of all pairs of the first n-1 PC scores, where n is the number of taxons.
+
+For a posterior sample, the correlation and p-value matrices of all draws, in the layout of the input: a
+(taxons - 1) x (taxons - 1) x draws array for a traits x traits x draws array, and an \code{mcmc_sample} for an \code{mcmc_sample}.
 }
 \description{
 Given a set of covariance matrices and means for terminals, test the hypothesis
 that observed divergence is larger/smaller than expected by drift alone using the correlation on
 principal component scores.
+}
+\details{
+For a posterior sample the principal components of every draw are computed separately and the means are
+projected on them. Principal components have an arbitrary sign and their order can change between draws, when
+eigenvalues are close. No attempt is made to align them across draws, so a correlation of PC i is the correlation
+of the i-th largest axis of that draw, whose sign can flip from draw to draw. The p-values do not depend on the sign.
+Each p-value is the test of one correlation within one draw. The p-values of the draws are not a posterior
+probability. The posterior of the correlations is the quantity to summarise.
 }
 \examples{
 #Input can be an array with means in each row or a list of mean vectors
@@ -38,6 +50,11 @@ means = array(rnorm(40*10), c(10, 40))
 cov.matrix = RandomMatrix(40, 1, 1, 10)
 taxons = LETTERS[1:10]
 PCScoreCorrelation(means, cov.matrix, taxons)
+
+
+# a posterior sample of the matrix: one result per draw
+cov.sample <- array(replicate(20, RandomMatrix(40, 1, 1, 10)), c(40, 40, 20))
+dim(PCScoreCorrelation(means, cov.sample, taxons))
 
 \dontrun{
 ##Plots list can be displayed using plot_grid()

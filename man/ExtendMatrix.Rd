@@ -7,20 +7,30 @@
 ExtendMatrix(cov.matrix, var.cut.off = 1e-04, ret.dim = NULL)
 }
 \arguments{
-\item{cov.matrix}{Covariance matrix}
+\item{cov.matrix}{Covariance matrix. A posterior sample of matrices is an error (see Details).}
 
 \item{var.cut.off}{Cut off for second derivative variance. Ignored if ret.dim is passed.}
 
 \item{ret.dim}{Number of retained eigenvalues}
 }
 \value{
-Extended covariance matrix and second derivative variance
+Extended covariance matrix and second derivative variance: a list with \code{ExtMat}, \code{var.grad}
+and \code{eVals}.
 }
 \description{
 Calculates the extended covariance matrix estimation as described in Marroig et al. 2012
 }
+\details{
+The extension corrects the sampling noise in the small eigenvalues of a matrix estimated from a
+sample of individuals. A draw from a posterior is not such an estimate. The prior already regularises its
+small eigenvalues, and the variation between draws is the uncertainty that the extension stands in for.
+A posterior sample (a traits x traits x draws array as returned by \code{stanimal::fit_draws}, or an
+\code{mcmc_sample}) is therefore an error. Use the draws as they are.
+}
 \note{
-Covariance matrix being extended should be larger then 10x10
+Covariance matrix being extended should be larger then 10x10. Matrices with fewer than 7 traits
+are an error, because the gradient variance is computed over windows of 5 eigenvalue gradients.
+If no gradient variance falls below \code{var.cut.off} a warning is issued and the matrix is returned unextended.
 }
 \examples{
 cov.matrix = RandomMatrix(11, 1, 1, 100)

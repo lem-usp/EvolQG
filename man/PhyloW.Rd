@@ -9,15 +9,28 @@ PhyloW(tree, tip.data, tip.sample.size = NULL)
 \arguments{
 \item{tree}{phylogenetic tree}
 
-\item{tip.data}{list of tip nodes covariance matrices}
+\item{tip.data}{list of tip nodes covariance matrices (or vectors or numbers). It can also be a list of
+posterior samples, one per tip, all with the same number of draws and the same layout: traits x traits x draws
+arrays, as in \code{stanimal::fit_draws(fit)$G}, or \code{mcmc_sample} objects.}
 
-\item{tip.sample.size}{vector of tip nodes sample sizes}
+\item{tip.sample.size}{vector of tip nodes sample sizes. If named, names must match the tip labels (order does not matter); if unnamed, it must be in the same order as \code{tip.data}.}
 }
 \value{
-list with calculated within-group matrices, using labels or numbers from tree
+list with calculated within-group matrices, using labels or numbers from tree. If \code{tip.data} is a
+list of posterior samples, each element is a sample in the layout and class of the input, holding the weighted
+average of the tips draw by draw (draw i of a node is the average of draw i of its descendants).
 }
 \description{
 Calculates weighted average of covariances matrices along a phylogeny, returning a withing-group covariance matrice for each node.
+}
+\details{
+The weighted average is linear, so for samples it is computed on the whole arrays at once and gives
+exactly what a loop over the draws gives.
+}
+\note{
+Internal node names are taken from \code{tree$node.label}. If these are missing, empty, repeated
+(e.g. bootstrap support values) or repeat a tip label, they cannot identify nodes, so a warning is issued
+and all internal nodes are named by their node numbers instead.
 }
 \examples{
 library(ape)

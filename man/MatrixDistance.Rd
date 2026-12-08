@@ -32,10 +32,22 @@ Optional if cov.x is a list.}
 
 \item{...}{additional arguments passed to other methods}
 
-\item{parallel}{if TRUE and a list is passed, computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
+\item{parallel}{if TRUE and a list is passed, computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.
+For posterior samples the draws are distributed.}
 }
 \value{
 If cov.x and cov.y are passed, returns distance between them.
+
+Posterior samples (a traits x traits x draws array from \code{stanimal::fit_draws()}, or an
+\code{mcmc_sample}) give one distance per draw, as a numeric vector. Two samples are paired
+draw by draw and need the same number of draws, a sample and a single matrix reuse the matrix
+for every draw. For \code{"OverlapDist"} the random vectors are drawn once and shared by all
+draws, so differences between draws come from the matrices. The result then depends on the RNG
+state only through that single set of vectors (use \code{set.seed()} for reproducibility).
+
+For a plain list of samples (one per population, same number of draws) the list method is run
+once per draw and a list with one element per draw is returned, each element being what the list
+method returns for that draw (a matrix of distances, or a data frame if \code{cov.y} is given).
 
 If is a list cov.x and cov.y are passed, same as above, but for all matrices in cov.x.
 
@@ -44,6 +56,17 @@ If only a list is passed to cov.x, a matrix of Distances is returned
 \description{
 Calculates Distances between covariance matrices.
 }
+\section{Reading the posterior of a distance}{
+
+Each draw of a posterior carries estimation error, so the distance between two draws is larger than
+the distance between the matrices they estimate. Two samples from the same posterior do not give 0.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline. Pass \code{baseline = FALSE} to skip it and get a plain numeric vector.
+}
+
 \examples{
 c1 <- RandomMatrix(10)
 c2 <- RandomMatrix(10)
@@ -57,6 +80,12 @@ MatrixDistance(list(c1, c2, c3), distance = "OverlapDist")
 # Compare multiple matrices to a target matrix
 c4 <- RandomMatrix(10)
 MatrixDistance(list(c1, c2, c3), c4)
+
+# posterior samples: traits x traits x draws arrays, as from stanimal::fit_draws(fit)$G
+sims <- array(replicate(20, RandomMatrix(5, 1, 1, 5)), c(5, 5, 20))
+sims2 <- array(replicate(20, RandomMatrix(5, 1, 1, 5)), c(5, 5, 20))
+MatrixDistance(sims, sims2, "RiemannDist")
+MatrixDistance(sims, c1[1:5, 1:5], "OverlapDist", iterations = 1000)
 
 }
 \seealso{

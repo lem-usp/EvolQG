@@ -3,7 +3,13 @@
 #' Calculates integration indexes based on eigenvalue dispersion of covariance 
 #' or correlation matrices. 
 #'
-#' @param matrix Covariance/correlation matrix
+#' @param matrix Covariance/correlation matrix, or a posterior sample of them: a
+#' traits x traits x draws array (as from \code{stanimal::fit_draws()}) or an \code{mcmc_sample}.
+#' A sample returns a numeric vector with one value per draw, computed with the same
+#' \code{sd}, \code{rel} and \code{keep.positive}. The sample size correction (\code{sample})
+#' is an error for a posterior sample: it removes the eigenvalue variance expected from
+#' sampling error in a matrix estimated from data, and the draws of a posterior already
+#' carry that uncertainty.
 #' @param sd Logical. Default is FALSE. If TRUE, estimates eigenvalue standard 
 #' deviation. If FALSE, estimate the eigenvalue variance.
 #' @param rel Logical. If TRUE, scales eigenvalue dispersion value by the 
@@ -11,7 +17,11 @@
 #' @param sample Default is NULL. If a integer is provided, function calculates 
 #' the expected integration value for that particular sample size and returns 
 #' value as a deviation from the expected.
-#' @param keep.positive Logical. If TRUE, non-positive eigenvalues are removed from calculation
+#' @param keep.positive Logical. If TRUE, non-positive eigenvalues are removed from calculation.
+#' The matrix is then treated as having as many dimensions as it has positive
+#' eigenvalues (its rank): the number of eigenvalues, the mean, the theoretical
+#' maximum and the sample size correction are all computed with that number
+#' instead of the number of rows.
 #' @details This function quantifies morphological integration as the dispersion 
 #' of eigenvalues in a matrix. It takes either a
 #' covariance or a correlation matrix as input, and there is no need to discern 
@@ -29,6 +39,11 @@
 #' with all eigenvalues equal). In that case, the result is given as a deviation 
 #' from the expected and is invariant to sample size (Wagner, 1984).
 #' 
+#' If \code{sd = TRUE} and \code{sample} is given, the observed variance minus its
+#' expected value can be negative (the matrix is less integrated than expected
+#' by chance). The square root is then undefined and the function returns
+#' \code{NA} with a warning.
+#'
 #' @return Integration index based on eigenvalue dispersion.
 #' @export
 #' @author Fabio Andrade Machado
@@ -61,7 +76,7 @@
 #' CalcEigenVar(cov.matrix, rel=FALSE)
 #' 
 #' # to evaluate the effect of sampling error on integration
-#' x<-mvtnorm::rmvnorm(10, sigma=cov.matrix)
+#' x <- matrix(rnorm(10 * nrow(cov.matrix)), 10) %*% chol(cov.matrix)
 #' sample_cov.matrix<-var(x)
 #' 
 #' # to contrast values of integration obtained from population covariance 
@@ -72,15 +87,35 @@
 #' # and with the integration measured corrected for sampling error
 #' CalcEigenVar(sample_cov.matrix,sample=10)
 #' 
+#' # a posterior sample, one value per draw
+#' G <- array(replicate(5, RandomMatrix(4, 1, 1, 5)), c(4, 4, 5))
+#' CalcEigenVar(G)
 #' @keywords correlation
 #' @keywords integration
 #' @keywords eigenvalues
 
 CalcEigenVar<-function(matrix, sd=FALSE, rel=TRUE, sample=NULL, 
                        keep.positive=TRUE) {
+  .check_not_fit(matrix, "matrix")
+  if (.is_sample(matrix)) {
+    if (!is.null(sample))
+      stop("`sample` cannot be used with a posterior sample of matrices. It corrects for the sampling ",
+           "error of a matrix estimated from `sample` individuals, and the draws of a posterior already ",
+           "carry that uncertainty. Use sample = NULL.", call. = FALSE)
+    mats <- .sample_list(matrix, arg = "matrix")
+    out <- .collapse_warnings(
+      vapply(mats, CalcEigenVar, numeric(1), sd = sd, rel = rel, sample = sample,
+             keep.positive = keep.positive, USE.NAMES = FALSE),
+      length(mats))
+    return(out)
+  }
   if(!isSymmetric(matrix)) stop("covariance matrix must be symmetric.")
-  
-  eigenv <- eigen(matrix)$values
+  .eigenvar_values(eigen(matrix, only.values = TRUE)$values, sd, rel, sample, keep.positive)
+}
+
+# The computation of CalcEigenVar from the eigenvalues of a symmetric matrix.
+.eigenvar_values <- function(eigenv, sd = FALSE, rel = TRUE, sample = NULL,
+                             keep.positive = TRUE) {
   if(keep.positive) eigenv <- eigenv[which(zapsmall(eigenv)>0)]
   m <- mean(eigenv)
   n <- length(eigenv)
@@ -94,7 +129,11 @@ CalcEigenVar<-function(matrix, sd=FALSE, rel=TRUE, sample=NULL,
   }
   
   if (sd) {
-    obs <- sqrt(obs)
+    if (obs < 0) {
+      warning("The observed eigenvalue variance is smaller than its expected value for this sample size, ",
+              "so the standard deviation of the deviation is undefined. Returning NA.")
+      obs <- NA_real_
+    } else obs <- sqrt(obs)
     max <- sqrt(max)
   }
   

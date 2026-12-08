@@ -7,18 +7,35 @@
 ProjectMatrix(matrix, etd)
 }
 \arguments{
-\item{matrix}{A symmetric covariance matrix for k traits}
+\item{matrix}{A symmetric covariance matrix for k traits, or a posterior sample of
+covariance matrices (a traits x traits x draws array such as \code{stanimal::fit_draws(fit)$G},
+or an \code{mcmc_sample}).}
 
 \item{etd}{Eigentensor decomposition of m covariance matrices for k traits
 (obtained from \code{\link{EigenTensorDecomposition}})}
 }
 \value{
-Vector of scores of given covariance matrix onto eigentensor basis.
+For a sample, a draws x eigentensors matrix with the scores of each draw, in draw order
+and with the eigentensors as column names. Each row equals the vector returned for that draw's matrix.
+Otherwise, vector of scores of given covariance matrix onto eigentensor basis. The scores are the
+Frobenius products of the eigentensors with the log-centered matrix, as in the \code{projection}
+of \code{\link{EigenTensorDecomposition}}, and \code{\link{RevertMatrix}} is its inverse.
 }
 \description{
 This function projects a given covariance matrix into the basis provided by an eigentensor decomposition.
 }
+\details{
+The mean, its inverse square root and the eigentensors are prepared once and
+reused for every draw. No random numbers are used.
+}
 \examples{
+# a posterior sample projected onto the eigentensors of three populations
+k <- 4; n <- 10
+draws <- function() array(replicate(n, RandomMatrix(k, 1, 1, 5)), c(k, k, n))
+pops <- list(popA = draws(), popB = draws(), popC = draws())
+etd <- EigenTensorDecomposition(simplify2array(lapply(pops, function(x) MeanMatrix(x))))
+dim(ProjectMatrix(pops$popA, etd))
+
 # this function is useful for projecting posterior samples for a set of 
 # covariance matrices onto the eigentensor decomposition done 
 # on their estimated means
@@ -51,6 +68,7 @@ ggplot() +
      data = dentus.post.proj, shape = '+', size = 3) +
   theme_bw()
 }
+
 }
 \references{
 Basser P. J., Pajevic S. 2007. Spectral decomposition of a 4th-order 

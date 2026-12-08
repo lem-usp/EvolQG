@@ -8,7 +8,15 @@
 \usage{
 KrzProjection(cov.x, cov.y, ...)
 
-\method{KrzProjection}{default}(cov.x, cov.y, ret.dim.1 = NULL, ret.dim.2 = NULL, ...)
+\method{KrzProjection}{default}(
+  cov.x,
+  cov.y,
+  ret.dim.1 = NULL,
+  ret.dim.2 = NULL,
+  parallel = FALSE,
+  baseline = TRUE,
+  ...
+)
 
 \method{KrzProjection}{list}(
   cov.x,
@@ -28,26 +36,58 @@ are compared between each other.
 If cov.x is a list of matrices and a single cov.y matrix is supplied, all matrices in list are compared to it.}
 
 \item{cov.y}{First argument is compared to cov.y.
-If cov.x is a list, every element in cov.x is projected in cov.y.}
+If cov.x is a list, every element in cov.x is projected in cov.y.
+Either argument can be a posterior sample.}
 
 \item{...}{additional arguments passed to other methods}
 
-\item{ret.dim.1}{number of retained dimensions for first matrix in comparison, default for nxn matrix is n/2-1}
+\item{ret.dim.1}{number of retained dimensions for first matrix in comparison, default for nxn matrix is n/2-1 (rounded, and at least 1)}
 
-\item{ret.dim.2}{number of retained dimensions for second matrix in comparison, default for nxn matrix is n/2-1}
+\item{ret.dim.2}{number of retained dimensions for second matrix in comparison, default for nxn matrix is n/2-1 (rounded, and at least 1)}
 
 \item{parallel}{if TRUE computations are done in parallel. Some foreach back-end must be registered, like doParallel or doMC.}
 
-\item{full.results}{if FALSE returns only total variance, if TRUE also per PC variance.}
+\item{baseline}{Only used when both arguments are posterior samples. If TRUE (the default) the
+same comparison is also done within each sample, every draw against another draw of its own
+sample, and the result is a \code{\link{posterior_comparison}} that holds this baseline. If FALSE
+a plain numeric vector is returned.}
+
+\item{full.results}{if FALSE returns only total variance, if TRUE also per PC variance.
+Ignored for posterior samples, which always return both.}
 }
 \value{
-Ratio of projected variance to total variance, and ratio of projected total in each PC
+Ratio of projected variance to total variance, and ratio of projected total in each PC.
+
+Posterior samples (a traits x traits x draws array from \code{stanimal::fit_draws()}, or an
+\code{mcmc_sample}) are projected draw by draw. A sample and a sample are paired draw by draw
+and need the same number of draws, a sample and a single matrix reuse the matrix for every draw.
+The projection is not symmetric, so \code{KrzProjection(sample, matrix)} projects each draw of
+the sample onto the matrix and \code{KrzProjection(matrix, sample)} projects the matrix onto each
+draw. The result is a list with \code{total.variation}, a numeric vector with one value per draw,
+and \code{per.PC}, a draws x \code{ret.dim.1} matrix with the projected variance of each PC of
+the first argument (columns named by PC), so both stack. The eigen decomposition of a single
+matrix is done once.
+
+A plain list of samples (one per population, same number of draws) is passed to the list method
+once per draw, and a list with one element per draw is returned, each element being what the
+list method returns for that draw (a single sample or matrix \code{cov.y} is reused or paired).
 }
 \description{
 Calculates the modified Krzanowski correlation between matrices,
 projecting the variance in each principal  components of the first
 matrix in to the ret.dim.2 components of the second matrix.
 }
+\section{Reading the posterior of a comparison}{
+
+Each draw of a posterior carries estimation error, so the similarity between two draws is lower than
+the similarity between the matrices they estimate. Two samples from the same posterior do not give 1.
+For two samples the result therefore includes a baseline: the same comparison within each sample,
+every draw against another draw of its own sample, which shows the values expected when the two
+matrices are the same. Printing the result shows the between-sample values, the two baselines and
+their difference, see \code{\link{posterior_comparison}}. A sample compared with a single matrix
+has no baseline.
+}
+
 \examples{
 c1 <- RandomMatrix(10)
 c2 <- RandomMatrix(10)
@@ -62,11 +102,19 @@ KrzProjection(m.list, ret.dim.1 = 4, ret.dim.2 = 5)
 
 KrzProjection(m.list, c1)
 KrzProjection(m.list, c1, full.results = TRUE)
+
+# posterior samples: traits x traits x draws arrays, as from stanimal::fit_draws(fit)$G
+sims <- array(replicate(20, RandomMatrix(6, 1, 1, 5)), c(6, 6, 20))
+sims2 <- array(replicate(20, RandomMatrix(6, 1, 1, 5)), c(6, 6, 20))
+proj <- KrzProjection(sims, sims2)
+head(proj$total.variation)
+dim(proj$per.PC)
+KrzProjection(sims, RandomMatrix(6))$total.variation
 }
 \dontrun{
-#Multiple threads can be used with some foreach backend library, like doMC or doParallel
-library(doMC)
-registerDoMC(cores = 2)
+#Multiple threads can be used with some foreach backend library, like doParallel or doMC
+library(doParallel)
+registerDoParallel(cores = 2)
 KrzProjection(m.list, parallel = TRUE)
 }
 }
